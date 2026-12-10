@@ -86,6 +86,25 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         present(a, animated: true)
     }
 
+
+    // 出错时把原因显示出来，别白屏
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        showError(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        showError(error)
+    }
+
+    private func showError(_ error: Error) {
+        let ns = error as NSError
+        if ns.code == NSURLErrorCancelled { return }
+        let a = UIAlertController(title: "连不上", message: "\(ns.domain) \(ns.code)\n\(ns.localizedDescription)\n\n地址：\(savedURL)", preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "改地址", style: .default) { _ in self.editAddress() })
+        a.addAction(UIAlertAction(title: "重试", style: .cancel) { _ in self.load() })
+        present(a, animated: true)
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         title = webView.title?.isEmpty == false ? webView.title : "潮声"
     }
