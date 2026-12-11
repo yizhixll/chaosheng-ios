@@ -9,6 +9,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let spinner = UIActivityIndicatorView(style: .large)
     private var retries = 0
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: false)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.04, green: 0.11, blue: 0.18, alpha: 1)
@@ -40,13 +45,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
 
-        navigationItem.title = "潮声"
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            image: UIImage(systemName: "gearshape"),
-            style: .plain,
-            target: self,
-            action: #selector(editAddress)
-        )
+        // 顶栏交给网页自己画，系统这行不要
+        let gear = UIButton(type: .system)
+        gear.setImage(UIImage(systemName: "gearshape"), for: .normal)
+        gear.tintColor = UIColor.white.withAlphaComponent(0.55)
+        gear.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(gear)
+        NSLayoutConstraint.activate([
+            gear.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 2),
+            gear.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
+            gear.widthAnchor.constraint(equalToConstant: 34),
+            gear.heightAnchor.constraint(equalToConstant: 34)
+        ])
+        gear.addTarget(self, action: #selector(editAddress), for: .touchUpInside)
 
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardShown(_:)),
                                                name: UIResponder.keyboardWillShowNotification, object: nil)
@@ -107,7 +118,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         spinner.stopAnimating()
         retries = 0
-        title = webView.title?.isEmpty == false ? webView.title : "潮声"
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
