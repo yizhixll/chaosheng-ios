@@ -85,11 +85,16 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         guard let info = note.userInfo,
               let frame = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         let overlap = max(0, view.bounds.maxY - view.convert(frame, from: nil).minY)
-        webView.scrollView.contentInset.bottom = overlap
-        webView.scrollView.verticalScrollIndicatorInsets.bottom = overlap
+        // 直接把网页高度缩到键盘上方，页面自己会把输入框顶起来
+        var f = webView.frame
+        f.size.height = max(0, view.bounds.height - overlap)
+        UIView.animate(withDuration: 0.22) { self.webView.frame = f }
+        webView.scrollView.contentInset.bottom = 0
+        webView.scrollView.verticalScrollIndicatorInsets.bottom = 0
     }
 
     @objc private func keyboardHidden() {
+        UIView.animate(withDuration: 0.22) { self.webView.frame = self.view.bounds }
         webView.scrollView.contentInset.bottom = 0
         webView.scrollView.verticalScrollIndicatorInsets.bottom = 0
     }
