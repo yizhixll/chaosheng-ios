@@ -7,6 +7,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private var webView: WKWebView!
     private let spinner = UIActivityIndicatorView(style: .large)
+    private var gearButton: UIButton?
+    private var gearTimer: Timer?
     private var retries = 0
 
     override func viewWillAppear(_ animated: Bool) {
@@ -28,7 +30,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = false
+        webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.keyboardDismissMode = .interactive
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.isOpaque = false
@@ -58,6 +60,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             gear.heightAnchor.constraint(equalToConstant: 34)
         ])
         gear.addTarget(self, action: #selector(editAddress), for: .touchUpInside)
+        self.gearButton = gear
+        startGearWatcher()
 
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardShown(_:)),
                                                name: UIResponder.keyboardWillShowNotification, object: nil)
@@ -67,7 +71,22 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         load()
     }
 
-    deinit { NotificationCenter.default.removeObserver(self) }
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+        gearTimer?.invalidate()
+    }
+
+    // 聊天页里把齿轮收起来，只在首页露出来
+    private func startGearWatcher() {
+        gearTimer?.invalidate()
+        gearTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            self.webView.evaluateJavaScript("!!(document.getElementById('chatPage') && document.getElementById('chatPage').classList.contains('on'))") { value, _ in
+                let inChat = (value as? Bool) ?? false
+                self.gearButton?.isHidden = inChat
+            }
+        }
+    }
 
     private var savedURL: String {
         get { UserDefaults.standard.string(forKey: "chaosheng.url") ?? kDefaultURL }
