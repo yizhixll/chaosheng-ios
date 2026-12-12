@@ -195,24 +195,17 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
-    // 键盘顶上来时把网页整体上移，别让输入框被盖住
+    // 键盘起来时不动网页高度，只给底部加一块键盘那么高的留白，整页整体不缩
     @objc private func keyboardShown(_ note: Notification) {
         guard let info = note.userInfo,
               let frame = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         let overlap = max(0, view.bounds.maxY - view.convert(frame, from: nil).minY)
-        // 直接把网页高度缩到键盘上方，页面自己会把输入框顶起来
-        var f = webView.frame
-        f.size.height = max(0, view.bounds.height - overlap)
-        UIView.animate(withDuration: 0.22) { self.webView.frame = f }
-        view.bringSubviewToFront(inputBar)
-        // 键盘起来时把消息列表顶上去，最新那条别被输入框盖住（原生条自己会跟着键盘走）
-        if nativeInput.isFirstResponder {
-            let gap = (inputBar.bounds.height > 0 ? inputBar.bounds.height : 50) + 8
-            webView.scrollView.contentInset.bottom = gap
-            webView.scrollView.verticalScrollIndicatorInsets.bottom = gap
-            scrollToLatest()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { self.scrollToLatest() }
-        }
+        let bar = inputBar.bounds.height > 0 ? inputBar.bounds.height : 50
+        let gap = overlap + bar + 8
+        webView.scrollView.contentInset.bottom = gap
+        webView.scrollView.verticalScrollIndicatorInsets.bottom = gap
+        scrollToLatest()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { self.scrollToLatest() }
     }
 
     private func scrollToLatest() {
@@ -221,9 +214,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     @objc private func keyboardHidden() {
-        UIView.animate(withDuration: 0.22) { self.webView.frame = self.view.bounds }
-        webView.scrollView.contentInset.bottom = 0
-        webView.scrollView.verticalScrollIndicatorInsets.bottom = 0
+        let bar = inputBar.bounds.height > 0 ? inputBar.bounds.height + 6 : 56
+        let gap = (inputBar.alpha > 0.5) ? bar : 0
+        webView.scrollView.contentInset.bottom = gap
+        webView.scrollView.verticalScrollIndicatorInsets.bottom = gap
     }
 
     @objc private func editAddress() {
