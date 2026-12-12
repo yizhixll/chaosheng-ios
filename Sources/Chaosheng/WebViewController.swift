@@ -84,14 +84,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // 聊天页里把齿轮收起来，只在首页露出来
     private func startGearWatcher() {
         gearTimer?.invalidate()
-        gearTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in
+        gearTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             self.webView.evaluateJavaScript("(function(){try{var c=document.getElementById('chatPage');return !!(c && c.classList.contains('on'));}catch(e){return false;}})()") { value, _ in
                 let inChat = (value as? Bool) ?? false
                 self.gearButton?.isHidden = inChat
                 self.refreshInputBar(visible: inChat)
-                // 每次进聊天页都补一次样式，防止页面重绘把网页输入条带回来
-                if inChat { self.webView.evaluateJavaScript("var st=document.getElementById('ns-hide');if(!st){st=document.createElement('style');st.id='ns-hide';st.textContent='#chatPage > footer{display:none !important} #feed{padding-bottom:84px !important}';document.head.appendChild(st);}") }
+                // 样式只在页面加载完注入一次，别每轮都塞，不然越用越卡
+                if inChat { self.injectHideFooterOnce() }
             }
         }
     }
@@ -105,6 +105,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         guard let url = URL(string: savedURL) else { return }
         spinner.startAnimating()
         webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+    }
+
+    private var hidFooter = false
+    private func injectHideFooterOnce() {
+        if hidFooter { return }
+        hidFooter = true
+        webView.evaluateJavaScript("var st=document.getElementById('ns-hide');if(!st){st=document.createElement('style');st.id='ns-hide';st.textContent='#chatPage > footer{display:none !important} #feed{padding-bottom:84px !important}';document.head.appendChild(st);}") { _,_ in }
     }
 
     // 原生输入条：替掉网页里的输入框，这样键盘上方就没有系统的 ^ v 完成 那条
@@ -230,6 +237,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         spinner.stopAnimating()
         retries = 0
+        hidFooter = false
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
