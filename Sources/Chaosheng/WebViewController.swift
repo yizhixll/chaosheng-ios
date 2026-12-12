@@ -207,13 +207,17 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         view.bringSubviewToFront(inputBar)
         // 键盘起来时把消息列表顶上去，最新那条别被输入框盖住（原生条自己会跟着键盘走）
         if nativeInput.isFirstResponder {
-            let gap = inputBar.bounds.height + 8
+            let gap = (inputBar.bounds.height > 0 ? inputBar.bounds.height : 50) + 8
             webView.scrollView.contentInset.bottom = gap
             webView.scrollView.verticalScrollIndicatorInsets.bottom = gap
-            webView.evaluateJavaScript("var f=document.getElementById('feed');if(f)f.scrollTop=f.scrollHeight;") { _,_ in }
+            scrollToLatest()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { self.scrollToLatest() }
         }
-        webView.scrollView.contentInset.bottom = 0
-        webView.scrollView.verticalScrollIndicatorInsets.bottom = 0
+    }
+
+    private func scrollToLatest() {
+        let js = "try{var d=document.scrollingElement||document.documentElement;window.scrollTo(0,d.scrollHeight);var f=document.getElementById('feed');if(f&&f.scrollHeight>f.clientHeight+4){f.scrollTop=f.scrollHeight;}}catch(e){}"
+        webView.evaluateJavaScript(js) { _,_ in }
     }
 
     @objc private func keyboardHidden() {
