@@ -187,6 +187,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         f.size.height = max(0, view.bounds.height - overlap)
         UIView.animate(withDuration: 0.22) { self.webView.frame = f }
         view.bringSubviewToFront(inputBar)
+        // 键盘起来时把消息列表顶上去，最新那条别被输入框盖住（原生条自己会跟着键盘走）
+        if nativeInput.isFirstResponder {
+            let gap = inputBar.bounds.height + 8
+            webView.scrollView.contentInset.bottom = gap
+            webView.scrollView.verticalScrollIndicatorInsets.bottom = gap
+            webView.evaluateJavaScript("var f=document.getElementById('feed');if(f)f.scrollTop=f.scrollHeight;") { _,_ in }
+        }
         webView.scrollView.contentInset.bottom = 0
         webView.scrollView.verticalScrollIndicatorInsets.bottom = 0
     }
