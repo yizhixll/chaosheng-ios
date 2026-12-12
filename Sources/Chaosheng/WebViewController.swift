@@ -86,7 +86,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         gearTimer?.invalidate()
         gearTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            self.webView.evaluateJavaScript("!!(document.getElementById('chatPage') && document.getElementById('chatPage').classList.contains('on'))") { value, _ in
+            self.webView.evaluateJavaScript("(function(){try{var c=document.getElementById('chatPage');return !!(c && c.classList.contains('on'));}catch(e){return false;}})()") { value, _ in
                 let inChat = (value as? Bool) ?? false
                 self.gearButton?.isHidden = inChat
                 self.refreshInputBar(visible: inChat)
@@ -147,6 +147,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             sendBtn.centerYAnchor.constraint(equalTo: nativeInput.centerYAnchor),
             sendBtn.widthAnchor.constraint(equalToConstant: 46)
         ])
+        inputBar.alpha = 0
+        inputBar.isUserInteractionEnabled = false
         // 网页自己的输入条收起来，留出原生条的高度
         let css = "var st=document.createElement('style');st.textContent='#chatPage > footer{display:none !important} #feed{padding-bottom:84px !important}';document.head.appendChild(st);"
         let js = "var s=document.createElement('script');s.textContent=\"window.__nsHide=1;\";document.head.appendChild(s);"
