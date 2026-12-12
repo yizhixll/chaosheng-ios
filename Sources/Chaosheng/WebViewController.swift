@@ -183,7 +183,16 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func refreshInputBar(visible: Bool) {
         UIView.animate(withDuration: 0.18) { self.inputBar.alpha = visible ? 1 : 0 }
         inputBar.isUserInteractionEnabled = visible
-        if !visible, nativeInput.isFirstResponder { nativeInput.resignFirstResponder() }
+        if visible {
+            // 输入条永远占住底部，消息列表留出这段高度，最后一条不会被盖住
+            let gap = inputBar.bounds.height > 0 ? inputBar.bounds.height + 6 : 56
+            webView.scrollView.contentInset.bottom = gap
+            webView.scrollView.verticalScrollIndicatorInsets.bottom = gap
+        } else {
+            if nativeInput.isFirstResponder { nativeInput.resignFirstResponder() }
+            webView.scrollView.contentInset.bottom = 0
+            webView.scrollView.verticalScrollIndicatorInsets.bottom = 0
+        }
     }
 
     // 键盘顶上来时把网页整体上移，别让输入框被盖住
