@@ -111,7 +111,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func injectHideFooterOnce() {
         if hidFooter { return }
         hidFooter = true
-        webView.evaluateJavaScript("var st=document.getElementById('ns-hide');if(!st){st=document.createElement('style');st.id='ns-hide';st.textContent='#chatPage > footer{display:none !important} #feed{padding-bottom:84px !important}';document.head.appendChild(st);}") { _,_ in }
+        // 顶栏改成钉住的，翻聊天时不会跟着滚走（以前是 absolute，一整页一滚就跟着跑）
+        let css = "#chatPage > footer{display:none !important}"
+            + " #chatPage > header{position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; z-index: 60 !important;}"
+            + " #feed{padding-bottom:84px !important;}"
+        let js = "var st=document.getElementById('ns-hide');if(!st){st=document.createElement('style');st.id='ns-hide';document.head.appendChild(st);} st.textContent=\"\(css)\";"
+        webView.evaluateJavaScript(js) { _,_ in }
     }
 
     // 原生输入条：替掉网页里的输入框，这样键盘上方就没有系统的 ^ v 完成 那条
