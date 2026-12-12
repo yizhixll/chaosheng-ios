@@ -8,6 +8,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var webView: WKWebView!
     private let spinner = UIActivityIndicatorView(style: .large)
     private var gearButton: UIButton?
+    private let inputBar = UIView()
+    private let nativeInput = UITextView()
+    private let sendBtn = UIButton(type: .system)
     private var gearTimer: Timer?
     private var retries = 0
 
@@ -63,6 +66,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         self.gearButton = gear
         startGearWatcher()
 
+        setupNativeInput()
+
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardShown(_:)),
                                                name: UIResponder.keyboardWillShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardHidden),
@@ -84,6 +89,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             self.webView.evaluateJavaScript("!!(document.getElementById('chatPage') && document.getElementById('chatPage').classList.contains('on'))") { value, _ in
                 let inChat = (value as? Bool) ?? false
                 self.gearButton?.isHidden = inChat
+                self.refreshInputBar(visible: inChat)
+                // 每次进聊天页都补一次样式，防止页面重绘把网页输入条带回来
+                if inChat { self.webView.evaluateJavaScript("var st=document.getElementById('ns-hide');if(!st){st=document.createElement('style');st.id='ns-hide';st.textContent='#chatPage > footer{display:none !important} #feed{padding-bottom:84px !important}';document.head.appendChild(st);}") }
             }
         }
     }
@@ -99,6 +107,76 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
     }
 
+    // 原生输入条：替掉网页里的输入框，这样键盘上方就没有系统的 ^ v 完成 那条
+    private func setupNativeInput() {
+        inputBar.translatesAutoresizingMaskIntoConstraints = false
+        inputBar.backgroundColor = UIColor(red: 0.06, green: 0.13, blue: 0.21, alpha: 0.96)
+        view.addSubview(inputBar)
+
+        nativeInput.translatesAutoresizingMaskIntoConstraints = false
+        nativeInput.backgroundColor = UIColor(white: 1, alpha: 0.10)
+        nativeInput.layer.cornerRadius = 17
+        nativeInput.textContainerInset = UIEdgeInsets(top: 7, left: 10, bottom: 7, right: 10)
+        nativeInput.font = UIFont.systemFont(ofSize: 16)
+        nativeInput.textColor = .white
+        nativeInput.keyboardAppearance = .dark
+        nativeInput.delegate = self
+        nativeInput.returnKeyType = .send
+        inputBar.addSubview(nativeInput)
+
+        sendBtn.translatesAutoresizingMaskIntoConstraints = false
+        sendBtn.setTitle("发送", for: .normal)
+        sendBtn.titleLabel?.font = UIFont.boldSystemFont(ofSize: 15)
+        sendBtn.setTitleColor(UIColor(red: 0.30, green: 0.76, blue: 1, alpha: 1), for: .normal)
+        sendBtn.addTarget(self, action: #selector(doSend), for: .touchUpInside)
+        inputBar.addSubview(sendBtn)
+
+        NSLayoutConstraint.activate([
+            inputBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            inputBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            inputBar.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+
+            nativeInput.leadingAnchor.constraint(equalTo: inputBar.leadingAnchor, constant: 12),
+            nativeInput.topAnchor.constraint(equalTo: inputBar.topAnchor, constant: 8),
+            nativeInput.bottomAnchor.constraint(equalTo: inputBar.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+            nativeInput.heightAnchor.constraint(greaterThanOrEqualToConstant: 34),
+            nativeInput.heightAnchor.constraint(lessThanOrEqualToConstant: 96),
+
+            sendBtn.leadingAnchor.constraint(equalTo: nativeInput.trailingAnchor, constant: 8),
+            sendBtn.trailingAnchor.constraint(equalTo: inputBar.trailingAnchor, constant: -12),
+            sendBtn.centerYAnchor.constraint(equalTo: nativeInput.centerYAnchor),
+            sendBtn.widthAnchor.constraint(equalToConstant: 46)
+        ])
+        // 网页自己的输入条收起来，留出原生条的高度
+        let css = "var st=document.createElement('style');st.textContent='#chatPage > footer{display:none !important} #feed{padding-bottom:84px !important}';document.head.appendChild(st);"
+        let js = "var s=document.createElement('script');s.textContent=\"window.__nsHide=1;\";document.head.appendChild(s);"
+        webView.evaluateJavaScript(css + js, completionHandler: nil)
+    }
+
+    @objc private func doSend() {
+        let text = nativeInput.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let escaped = text.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+            .replacingOccurrences(of: "\n", with: "\\n")
+        webView.evaluateJavaScript("window.nativeSend ? window.nativeSend('\(escaped)') : false") { [weak self] ok, _ in
+            guard let self = self else { return }
+            if (ok as? Bool) == true { self.nativeInput.text = ""; self.updateSendState() }
+        }
+    }
+
+    private func updateSendState() {
+        let has = !nativeInput.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        sendBtn.alpha = has ? 1 : 0.4
+    }
+
+    // 输入条只在聊天页出现
+    private func refreshInputBar(visible: Bool) {
+        UIView.animate(withDuration: 0.18) { self.inputBar.alpha = visible ? 1 : 0 }
+        inputBar.isUserInteractionEnabled = visible
+        if !visible, nativeInput.isFirstResponder { nativeInput.resignFirstResponder() }
+    }
+
     // 键盘顶上来时把网页整体上移，别让输入框被盖住
     @objc private func keyboardShown(_ note: Notification) {
         guard let info = note.userInfo,
@@ -108,6 +186,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         var f = webView.frame
         f.size.height = max(0, view.bounds.height - overlap)
         UIView.animate(withDuration: 0.22) { self.webView.frame = f }
+        view.bringSubviewToFront(inputBar)
         webView.scrollView.contentInset.bottom = 0
         webView.scrollView.verticalScrollIndicatorInsets.bottom = 0
     }
@@ -183,5 +262,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         a.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
         a.addAction(UIAlertAction(title: "好", style: .default) { _ in completionHandler(true) })
         present(a, animated: true)
+    }
+}
+
+extension WebViewController: UITextViewDelegate {
+    func textViewDidChange(_ textView: UITextView) { updateSendState() }
+
+    func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+        if text == "\n" { doSend(); return false }
+        return true
     }
 }
