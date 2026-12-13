@@ -112,9 +112,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if hidFooter { return }
         hidFooter = true
         // 顶栏改成钉住的，翻聊天时不会跟着滚走（以前是 absolute，一整页一滚就跟着跑）
+        // 网页在 wkwebview 里拿到的安全区高度不一定是真值，这里用原生量到的状态栏高度补上
+        let st = Int(round(view.safeAreaInsets.top))
         let css = "#chatPage > footer{display:none !important}"
-            + " #chatPage > header{position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; z-index: 60 !important;}"
-            + " #feed{padding-bottom:84px !important;}"
+            + " #chatPage > header{position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; z-index: 60 !important;"
+            + " padding-top: \(st)px !important; height: calc(52px + \(st)px) !important;}"
+            + " #feed{padding-top: 0 !important; padding-bottom:84px !important;}"
         let js = "var st=document.getElementById('ns-hide');if(!st){st=document.createElement('style');st.id='ns-hide';document.head.appendChild(st);} st.textContent=\"\(css)\";"
         webView.evaluateJavaScript(js) { _,_ in }
     }
