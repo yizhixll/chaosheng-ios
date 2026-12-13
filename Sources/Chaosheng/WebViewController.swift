@@ -29,7 +29,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.websiteDataStore = .default()
 
-        webView = WKWebView(frame: view.bounds, configuration: config)
+        let safeTop = view.safeAreaInsets.top
+        webView = WKWebView(frame: CGRect(x: 0, y: safeTop, width: view.bounds.width, height: view.bounds.height - safeTop), configuration: config)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -108,16 +109,23 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private var hidFooter = false
+    private var keyboardOverlap: CGFloat = 0
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard keyboardOverlap <= 0 else { return }
+        let top = view.safeAreaInsets.top
+        webView.frame = CGRect(x: 0, y: top, width: view.bounds.width, height: view.bounds.height - top)
+    }
+
     private func injectHideFooterOnce() {
         if hidFooter { return }
         hidFooter = true
         // 顶栏改成钉住的，翻聊天时不会跟着滚走（以前是 absolute，一整页一滚就跟着跑）
-        // 网页在 wkwebview 里拿到的安全区高度不一定是真值，这里用原生量到的状态栏高度补上
-        let st = Int(round(view.safeAreaInsets.top))
+        // 网页已经从状态栏下面开始了，安全区高度归零，顶栏就不会再跑上去
         let css = "#chatPage > footer{display:none !important}"
-            + " #chatPage > header{position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; z-index: 60 !important;"
-            + " padding-top: \(st)px !important; height: calc(52px + \(st)px) !important;}"
-            + " #feed{padding-top: 0 !important; padding-bottom:84px !important;}"
+            + " header{padding-top: 0 !important; height: 52px !important;}"
+            + " #chatPage > header{padding-top: 0 !important; height: 52px !important;}"
+            + " #feed{padding-bottom:84px !important;}"
         let js = "var st=document.getElementById('ns-hide');if(!st){st=document.createElement('style');st.id='ns-hide';document.head.appendChild(st);} st.textContent=\"\(css)\";"
         webView.evaluateJavaScript(js) { _,_ in }
     }
@@ -207,7 +215,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     @objc private func keyboardShown(_ note: Notification) {
         guard let info = note.userInfo,
               let frame = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
-        let overlap = max(0, view.bounds.maxY - view.convert(frame, from: nil).minY)
+        let overlap = max(0, webView.frame.maxY - view.convert(frame, from: nil).minY)
+        keyboardOverlap = overlap
         let bar = inputBar.bounds.height > 0 ? inputBar.bounds.height : 50
         let gap = overlap + bar + 8
         webView.scrollView.contentInset.bottom = gap
@@ -222,6 +231,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     @objc private func keyboardHidden() {
+        keyboardOverlap = 0
         let bar = inputBar.bounds.height > 0 ? inputBar.bounds.height + 6 : 56
         let gap = (inputBar.alpha > 0.5) ? bar : 0
         webView.scrollView.contentInset.bottom = gap
