@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct RootView: View {
     @EnvironmentObject var store: Store
@@ -79,6 +80,7 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var showStickers = false
     @State private var stickers: [Sticker] = []
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -94,13 +96,15 @@ struct ChatView: View {
                                 .padding(.top, 6)
                         }
                         ForEach(store.messages) { m in
-                            Bubble(m: m).id(m.id)
+                            Bubble(m: m, meAvatar: store.meAvatar).id(m.id)
                         }
                         Color.clear.frame(height: 1).id("bottom")
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                 }
+                .scrollDismissesKeyboard(.interactively)
+                .simultaneousGesture(TapGesture().onEnded { focused = false })
                 .onChange(of: store.messages.count) { _ in
                     withAnimation(.easeOut(duration: 0.15)) {
                         proxy.scrollTo("bottom", anchor: .bottom)
@@ -109,11 +113,39 @@ struct ChatView: View {
             }
             inputBar
         }
-        .background(Color(red: 0.11, green: 0.11, blue: 0.12).ignoresSafeArea())
+        .background(chatBackground)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("完成") { focused = false }
+            }
+        }
         .sheet(isPresented: $showStickers) {
             StickerSheet(stickers: stickers) { md5 in
                 showStickers = false
                 Task { await store.sendSticker(md5) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var chatBackground: some View {
+        ZStack {
+            Color(red: 0.08, green: 0.08, blue: 0.1).ignoresSafeArea()
+            if let d = store.chatBg, let ui = UIImage(data: d) {
+                Image(uiImage: ui).resizable().scaledToFill().opacity(0.55).ignoresSafeArea().clipped()
+            } else if let u = API.shared.bgURL {
+                GeometryReader { geo in
+                    AsyncImage(url: u) { img in
+                        img.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.clear
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+                    .opacity(0.35)
+                }
+                .ignoresSafeArea()
             }
         }
     }
@@ -139,13 +171,14 @@ struct ChatView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(Color(red: 0.11, green: 0.11, blue: 0.12))
+        .background(Color(red: 0.09, green: 0.09, blue: 0.11).opacity(0.96))
     }
 
     private var inputBar: some View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 TextField("跟鲸鲸说点什么…", text: $draft, axis: .vertical)
+                    .focused($focused)
                     .lineLimit(1...4)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -164,7 +197,7 @@ struct ChatView: View {
             }
             .padding(.horizontal, 10)
             HStack(spacing: 28) {
-                Button { loadStickers() } label: {
+                Button { focused = false; loadStickers() } label: {
                     Image(systemName: "face.smiling")
                 }
                 Button {} label: { Image(systemName: "photo") }
@@ -177,7 +210,7 @@ struct ChatView: View {
             .padding(.bottom, 4)
         }
         .padding(.top, 6)
-        .background(Color(red: 0.13, green: 0.13, blue: 0.15))
+        .background(Color(red: 0.12, green: 0.12, blue: 0.14).opacity(0.97))
     }
 
     private func loadStickers() {
@@ -199,15 +232,12 @@ struct ChatView: View {
 
 struct Bubble: View {
     let m: Msg
+    var meAvatar: Data? = nil
+
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             if m.isMe { Spacer(minLength: 50) }
-            if !m.isMe {
-                Text("鲸").font(.system(size: 14, weight: .bold))
-                    .frame(width: 34, height: 34)
-                    .background(Color.blue.opacity(0.35))
-                    .clipShape(Circle())
-            }
+            if !m.isMe { herAvatar }
             Group {
                 if let md5 = m.stickerMd5, let u = API.shared.stickerURL(md5: md5) {
                     AsyncImage(url: u) { img in
@@ -219,22 +249,45 @@ struct Bubble: View {
                 } else {
                     Text(m.display)
                         .font(.system(size: 16))
-                        .foregroundColor(m.isMe ? .white : .white.opacity(0.92))
+                        .foregroundColor(m.isMe ? .white : .white.opacity(0.95))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 9)
-                        .background(m.isMe ? Color.blue : Color(red: 0.22, green: 0.22, blue: 0.24))
+                        .background(m.isMe ? Color.blue.opacity(0.92) : Color(red: 0.2, green: 0.2, blue: 0.24).opacity(0.88))
                         .cornerRadius(16)
                         .textSelection(.enabled)
                 }
             }
             if !m.isMe { Spacer(minLength: 50) }
-            if m.isMe {
-                Text("杨").font(.system(size: 14, weight: .bold))
-                    .frame(width: 34, height: 34)
-                    .background(Color.gray.opacity(0.4))
-                    .clipShape(Circle())
+            if m.isMe { meIcon }
+        }
+    }
+
+    private var herAvatar: some View {
+        Group {
+            if let u = API.shared.avatarURL {
+                AsyncImage(url: u) { img in
+                    img.resizable().scaledToFill()
+                } placeholder: {
+                    Color.blue.opacity(0.35)
+                }
+            } else {
+                Color.blue.opacity(0.35)
             }
         }
+        .frame(width: 36, height: 36)
+        .clipShape(Circle())
+    }
+
+    private var meIcon: some View {
+        Group {
+            if let d = meAvatar, let ui = UIImage(data: d) {
+                Image(uiImage: ui).resizable().scaledToFill()
+            } else {
+                Color.gray.opacity(0.4).overlay(Text("杨").font(.system(size: 14, weight: .bold)))
+            }
+        }
+        .frame(width: 36, height: 36)
+        .clipShape(Circle())
     }
 }
 
@@ -263,68 +316,38 @@ struct StickerSheet: View {
                 .padding(8)
             }
             .navigationTitle("表情")
-            .navigationBarItems(trailing: Button("关") { dismiss() })
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("关") { dismiss() }
+                }
+            }
         }
     }
 }
 
 struct DiaryView: View {
     @EnvironmentObject var store: Store
-    @State private var momentsTab = 0
 
     var body: some View {
         NavigationView {
-            VStack(spacing: 0) {
-                Picker("", selection: $momentsTab) {
-                    Text("日记").tag(0)
-                    Text("空间").tag(1)
-                }
-                .pickerStyle(.segmented)
-                .padding(8)
-                if momentsTab == 0 {
-                    List(store.diaryDays) { d in
-                        NavigationLink(destination: DiaryDayView(date: d.date)) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(d.date).font(.system(size: 15, weight: .semibold))
-                                    Spacer()
-                                    Text("\(d.count ?? 0) 条").font(.caption).foregroundColor(.secondary)
-                                }
-                                if let p = d.preview, !p.isEmpty {
-                                    Text(p).font(.caption).foregroundColor(.secondary).lineLimit(2)
-                                }
-                            }
+            List(store.diaryDays) { d in
+                NavigationLink(destination: DiaryDayView(date: d.date)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(d.date).font(.system(size: 15, weight: .semibold))
+                            Spacer()
+                            Text("\(d.count ?? 0) 条").font(.caption).foregroundColor(.secondary)
+                        }
+                        if let p = d.preview, !p.isEmpty {
+                            Text(p).font(.caption).foregroundColor(.secondary).lineLimit(2)
                         }
                     }
-                    .listStyle(.plain)
-                } else {
-                    List(store.moments) { m in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(m.from == "her" ? "鲸鲸" : "杨")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(.blue)
-                            if let t = m.text, !t.isEmpty {
-                                Text(t).font(.system(size: 15))
-                            }
-                            if let likes = m.likes, !likes.isEmpty {
-                                Text("赞 \(likes.count)").font(.caption).foregroundColor(.secondary)
-                            }
-                            if let cs = m.comments, !cs.isEmpty {
-                                ForEach(cs) { c in
-                                    Text("\((c.from ?? "me") == "her" ? "鲸鲸" : "杨")：\(c.text ?? "")")
-                                        .font(.caption).foregroundColor(.secondary)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .listStyle(.plain)
                 }
             }
+            .listStyle(.plain)
             .navigationTitle("日记")
-            .onAppear {
-                Task { await store.loadDiary(); await store.loadMoments() }
-            }
+            .onAppear { Task { await store.loadDiary() } }
         }
     }
 }
@@ -354,17 +377,45 @@ struct DiaryDayView: View {
 struct MeView: View {
     @EnvironmentObject var store: Store
     @State private var server = API.shared.base
+    @State private var nick = ""
+    @State private var nickLoaded = false
+    @State private var avatarItem: PhotosPickerItem?
+    @State private var bgItem: PhotosPickerItem?
 
     var body: some View {
         NavigationView {
             List {
                 Section {
-                    HStack {
-                        Text("杨").frame(width: 44, height: 44).background(Color.gray.opacity(0.4)).clipShape(Circle())
-                        VStack(alignment: .leading) {
-                            Text(store.meName.isEmpty ? "你的名字" : store.meName).font(.headline)
-                            Text("鲸鲸的" + (store.name.isEmpty ? "潮声" : store.name)).font(.caption).foregroundColor(.secondary)
+                    HStack(spacing: 12) {
+                        Group {
+                            if let d = store.meAvatar, let ui = UIImage(data: d) {
+                                Image(uiImage: ui).resizable().scaledToFill()
+                            } else {
+                                Color.gray.opacity(0.4).overlay(Text("杨").font(.headline))
+                            }
                         }
+                        .frame(width: 56, height: 56)
+                        .clipShape(Circle())
+                        VStack(alignment: .leading) {
+                            TextField("昵称", text: $nick)
+                                .font(.headline)
+                                .onSubmit {
+                                    Task { await store.saveName(nick) }
+                                }
+                            Text("鲸鲸的\(store.name.isEmpty ? "潮声" : store.name)")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                }
+                Section("换样子") {
+                    PhotosPicker(selection: $avatarItem, matching: .images) {
+                        HStack { Text("换我的头像"); Spacer(); Image(systemName: "photo") }
+                    }
+                    PhotosPicker(selection: $bgItem, matching: .images) {
+                        HStack { Text("换聊天背景"); Spacer(); Image(systemName: "photo") }
+                    }
+                    if store.chatBg != nil {
+                        Button("背景改回默认") { Task { await store.saveChatBg(nil) } }
                     }
                 }
                 Section("连接") {
@@ -377,14 +428,52 @@ struct MeView: View {
                     }
                 }
                 Section("关于") {
-                    HStack { Text("版本"); Spacer(); Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0")").foregroundColor(.secondary) }
+                    HStack { Text("版本"); Spacer(); Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.2")").foregroundColor(.secondary) }
                 }
                 Section {
                     Button("退出登录") { store.logout() }.foregroundColor(.red)
                 }
             }
             .navigationTitle("我的")
-            .onAppear { Task { await store.loadProfile() } }
+            .onAppear {
+                Task {
+                    await store.loadProfile()
+                    if !nickLoaded {
+                        nick = store.meName
+                        nickLoaded = true
+                    }
+                }
+            }
+            .onChange(of: avatarItem) { item in
+                guard let item = item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let out = Self.shrink(data, maxSide: 600, quality: 0.8) {
+                        await store.saveAvatar(out)
+                    }
+                }
+            }
+            .onChange(of: bgItem) { item in
+                guard let item = item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let out = Self.shrink(data, maxSide: 1400, quality: 0.7) {
+                        await store.saveChatBg(out)
+                    }
+                }
+            }
         }
+    }
+
+    static func shrink(_ data: Data, maxSide: CGFloat, quality: CGFloat) -> Data? {
+        guard let img = UIImage(data: data) else { return nil }
+        let w = img.size.width, h = img.size.height
+        let k = min(1, maxSide / max(w, h))
+        let size = CGSize(width: w * k, height: h * k)
+        UIGraphicsBeginImageContextWithOptions(size, false, 1)
+        img.draw(in: CGRect(origin: .zero, size: size))
+        let out = UIGraphicsGetImageFromCurrentImageContext()
+        UIGraphicsEndImageContext()
+        return out?.jpegData(compressionQuality: quality)
     }
 }
