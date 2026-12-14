@@ -18,6 +18,8 @@ final class Store: ObservableObject {
     @Published var moments: [Moment] = []
     @Published var meName: String = ""
     @Published var herRemark: String = ""
+    @Published var meAvatar: Data? = nil
+    @Published var chatBg: Data? = nil
 
     @Published var sending: Bool = false
 
@@ -206,6 +208,37 @@ final class Store: ObservableObject {
         if let p = try? await api.profile() {
             if let n = p.me?.name { meName = n }
             if let r = p.her?.remark, !r.isEmpty { name = r }
+            if let av = p.me?.avatar, let d = decodeDataURL(av) { meAvatar = d }
+            if let bg = p.chatBg, let d = decodeDataURL(bg) { chatBg = d }
+        }
+    }
+
+    func decodeDataURL(_ s: String) -> Data? {
+        guard let r = s.range(of: "base64,") else { return nil }
+        return Data(base64Encoded: String(s[r.upperBound...]))
+    }
+
+    func saveName(_ n: String) async {
+        let t = n.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        try? await api.saveProfile(["meName": t])
+        meName = t
+    }
+
+    func saveAvatar(_ data: Data) async {
+        let b64 = "data:image/jpeg;base64," + data.base64EncodedString()
+        try? await api.saveProfile(["meAvatar": b64])
+        meAvatar = data
+    }
+
+    func saveChatBg(_ data: Data?) async {
+        if let d = data {
+            let b64 = "data:image/jpeg;base64," + d.base64EncodedString()
+            try? await api.saveProfile(["chatBg": b64])
+            chatBg = d
+        } else {
+            try? await api.saveProfile(["chatBg": ""])
+            chatBg = nil
         }
     }
 }
