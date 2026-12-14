@@ -97,6 +97,26 @@ final class API {
         try await get("/api/app/stickers?token=\(token)", StickersResp.self)
     }
 
+    func saveProfile(_ fields: [String: Any]) async throws {
+        guard let u = URL(string: "/api/app/profile", relativeTo: baseURL) else { throw URLError(.badURL) }
+        var body = fields
+        body["token"] = token
+        var req = URLRequest(url: u)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 30
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let h = resp as? HTTPURLResponse, h.statusCode >= 400 {
+            let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = (j?["error"] as? String) ?? "服务器 \(h.statusCode)"
+            throw NSError(domain: "cs", code: h.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+
+    var avatarURL: URL? { URL(string: "/her-avatar.png", relativeTo: baseURL) }
+    var bgURL: URL? { URL(string: "/theme-bg.jpg", relativeTo: baseURL) }
+
     func mediaURL(id: String, ext: String) -> URL? {
         URL(string: "/api/app/media?id=\(id)&ext=\(ext)&token=\(token)", relativeTo: baseURL)
     }
