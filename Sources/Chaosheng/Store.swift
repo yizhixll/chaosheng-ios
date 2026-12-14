@@ -1,0 +1,230 @@
+import Foundation
+import SwiftUI
+
+@MainActor
+final class Store: ObservableObject {
+    let api = API.shared
+
+    @Published var loggedIn: Bool = !API.shared.token.isEmpty
+    @Published var name: String = "鲸鲸"
+    @Published var messages: [Msg] = []
+    @Published var online: Bool = false
+    @Published var latencyMs: Int = 0
+    @Published var tokensToday: Double = 0
+    @Published var costToday: Double? = nil
+    @Published var balance: Double? = nil
+
+    @Published var diaryDays: [DiaryDay] = []
+    @Published var moments: [Moment] = []
+    @Published var meName: String = ""
+    @Published var herRemark: String = ""
+
+    @Published var sending: Bool = false
+
+    private var streamTask: Task<Void, Never>?
+    private var statTimer: Timer?
+    private var lastId: String = ""
+    private var seen = Set<String>()
+
+    func logout() {
+        streamTask?.cancel()
+        statTimer?.invalidate()
+        api.token = ""
+        loggedIn = false
+        messages = []
+        seen = []
+        lastId = ""
+    }
+
+    func login(pin: String) async throws {
+        let r = try await api.login(pin: pin)
+        guard r.ok == true, let t = r.token else {
+            throw NSError(domain: "cs", code: 401, userInfo: [NSLocalizedDescriptionKey: r.error ?? "PIN 不对"])
+        }
+        api.token = t
+        if let n = r.name, !n.isEmpty { name = n }
+        loggedIn = true
+    }
+
+    func start() {
+        guard loggedIn else { return }
+        Task { await loadAll() }
+        startStats()
+        startStream()
+    }
+
+    func loadAll() async {
+        do {
+            let j = try await api.thread()
+            if let n = j.name, !n.isEmpty { name = n }
+            let msgs = j.messages ?? []
+            merge(msgs, reset: true)
+            if let last = msgs.last { lastId = last.id }
+        } catch { online = false }
+        await ping()
+    }
+
+    private func merge(_ list: [Msg], reset: Bool = false) {
+        if reset {
+            messages = list
+            seen = Set(list.map { $0.id })
+            return
+        }
+        var added = false
+        for m in list where !seen.contains(m.id) {
+            seen.insert(m.id)
+            messages.append(m)
+            added = true
+            if m.id > lastId { lastId = m.id }
+        }
+        if added && messages.count > 400 {
+            messages = Array(messages.suffix(400))
+        }
+    }
+
+    func send(_ text: String) async {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !sending else { return }
+        sending = true
+        let tmp = Msg.preview(text: t)
+        messages.append(tmp)
+        seen.insert(tmp.id)
+        do {
+            try await api.say(t)
+            let j = try await api.thread()
+            merge(j.messages ?? [])
+        } catch {
+            messages.removeAll { $0.id == tmp.id }
+        }
+        sending = false
+    }
+
+    func sendSticker(_ md5: String) async {
+        let tmp = Msg.stickerPreview(md5)
+        messages.append(tmp)
+        seen.insert(tmp.id)
+        do {
+            try await api.saySticker(md5)
+            let j = try await api.thread()
+            merge(j.messages ?? [])
+        } catch {
+            messages.removeAll { $0.id == tmp.id }
+        }
+    }
+
+    func loadOlder() async {
+        guard let first = messages.first else { return }
+        do {
+            let j = try await api.history(before: first.id)
+            let older = (j.messages ?? []).filter { !seen.contains($0.id) }
+            if !older.isEmpty {
+                messages = older + messages
+                older.forEach { seen.insert($0.id) }
+            }
+        } catch {}
+    }
+
+    // MARK: stats
+
+    private func startStats() {
+        statTimer?.invalidate()
+        let t = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            Task { await self?.ping() }
+        }
+        statTimer = t
+    }
+
+    func ping() async {
+        let t0 = Date()
+        do {
+            let s = try await api.status()
+            latencyMs = Int(Date().timeIntervalSince(t0) * 1000)
+            if let tk = s.tokens { tokensToday = tk }
+            costToday = s.costCny
+            balance = s.balanceCny
+            online = true
+        } catch {
+            online = false
+        }
+    }
+
+    // MARK: SSE
+
+    private func startStream() {
+        streamTask?.cancel()
+        streamTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.runStream()
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+    }
+
+    private func runStream() async {
+        guard let u = api.streamURL else { return }
+        var req = URLRequest(url: u)
+        req.timeoutInterval = 3600
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            let (bytes, resp) = try await URLSession.shared.bytes(for: req)
+            guard let h = resp as? HTTPURLResponse, h.statusCode == 200 else { return }
+            online = true
+            var eventName = ""
+            for try await line in bytes.lines {
+                if line.hasPrefix("event:") {
+                    eventName = line.replacingOccurrences(of: "event:", with: "").trimmingCharacters(in: .whitespaces)
+                } else if line.hasPrefix("data:") {
+                    let payload = line.replacingOccurrences(of: "data:", with: "").trimmingCharacters(in: .whitespaces)
+                    if eventName == "messages", let data = payload.data(using: .utf8),
+                       let j = try? JSONDecoder().decode([String: [Msg]].self, from: data),
+                       let list = j["messages"] {
+                        merge(list)
+                    }
+                }
+            }
+        } catch {
+            // 断了等下轮重连
+        }
+        online = false
+        await ping()
+    }
+
+    // MARK: diary / moments / profile
+
+    func loadDiary() async {
+        if let j = try? await api.diaryDays() { diaryDays = j.days ?? [] }
+    }
+
+    func loadMoments() async {
+        if let j = try? await api.moments() {
+            moments = j.moments ?? []
+            if meName.isEmpty, let n = j.name { meName = n }
+        }
+    }
+
+    func loadProfile() async {
+        if let p = try? await api.profile() {
+            if let n = p.me?.name { meName = n }
+            if let r = p.her?.remark, !r.isEmpty { name = r }
+        }
+    }
+}
+
+extension Msg {
+    static func preview(text: String) -> Msg {
+        var m = Msg(text: text, from: "me")
+        return m
+    }
+    static func stickerPreview(_ md5: String) -> Msg {
+        var m = Msg(text: "", from: "me")
+        m.items = [Msg.Item(kind: "sticker", sticker: md5)]
+        return m
+    }
+    init(text: String, from: String) {
+        self.id = "tmp-\(UUID().uuidString)"
+        self.from = from
+        self.kind = "text"
+        self.text = text
+        self.at = Date().timeIntervalSince1970 * 1000
+    }
+}
