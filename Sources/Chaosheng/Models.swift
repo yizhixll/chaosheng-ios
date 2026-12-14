@@ -132,8 +132,9 @@ struct ProfileResp: Decodable {
     var ok: Bool?
     var me: Me?
     var her: Her?
-    struct Me: Decodable { var name: String?; var signature: String? }
-    struct Her: Decodable { var remark: String? }
+    var chatBg: String?
+    struct Me: Decodable { var name: String?; var signature: String?; var avatar: String? }
+    struct Her: Decodable { var remark: String?; var avatar: String? }
 }
 
 struct Sticker: Identifiable, Decodable {
