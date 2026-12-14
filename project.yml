@@ -2,12 +2,12 @@ name: Chaosheng
 options:
   bundleIdPrefix: xyz.96112303
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "16.0"
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "1.0.17"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   Chaosheng:
     type: application
