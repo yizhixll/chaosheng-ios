@@ -1,5 +1,27 @@
 import SwiftUI
 import PhotosUI
+import UIKit
+
+extension Color {
+    static let csPage = Color(uiColor: UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor(red: 0.08, green: 0.08, blue: 0.1, alpha: 1) : UIColor.white
+    })
+    static let csHeader = Color(uiColor: UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor(red: 0.09, green: 0.09, blue: 0.11, alpha: 0.96) : UIColor(red: 1, green: 1, blue: 1, alpha: 0.96)
+    })
+    static let csBar = Color(uiColor: UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor(red: 0.12, green: 0.12, blue: 0.14, alpha: 0.97) : UIColor(red: 0.95, green: 0.95, blue: 0.97, alpha: 0.98)
+    })
+    static let csField = Color(uiColor: UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor(red: 0.18, green: 0.18, blue: 0.2, alpha: 1) : UIColor(red: 0.93, green: 0.93, blue: 0.95, alpha: 1)
+    })
+    static let csHerBubble = Color(uiColor: UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor(red: 0.2, green: 0.2, blue: 0.24, alpha: 0.9) : UIColor(red: 0.94, green: 0.94, blue: 0.96, alpha: 0.95)
+    })
+    static let csHerText = Color(uiColor: UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.95) : UIColor(white: 0.08, alpha: 1)
+    })
+}
 
 struct RootView: View {
     @EnvironmentObject var store: Store
@@ -135,7 +157,7 @@ struct ChatView: View {
     @ViewBuilder
     private var chatBackground: some View {
         ZStack {
-            Color(red: 0.08, green: 0.08, blue: 0.1).ignoresSafeArea()
+            Color.csPage.ignoresSafeArea()
             if let d = store.chatBg, let ui = UIImage(data: d) {
                 Image(uiImage: ui).resizable().scaledToFill().opacity(0.55).ignoresSafeArea().clipped()
             } else if let u = API.shared.bgURL {
@@ -147,7 +169,7 @@ struct ChatView: View {
                     }
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped()
-                    .opacity(0.35)
+                    .opacity(0.3)
                 }
                 .ignoresSafeArea()
             }
@@ -175,7 +197,7 @@ struct ChatView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(Color(red: 0.09, green: 0.09, blue: 0.11).opacity(0.96))
+        .background(Color.csHeader)
     }
 
     private var inputBar: some View {
@@ -186,7 +208,7 @@ struct ChatView: View {
                     .lineLimit(1...4)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(Color(red: 0.18, green: 0.18, blue: 0.2))
+                    .background(Color.csField)
                     .cornerRadius(18)
                 Button {
                     let t = draft
@@ -214,7 +236,7 @@ struct ChatView: View {
             .padding(.bottom, 4)
         }
         .padding(.top, 6)
-        .background(Color(red: 0.12, green: 0.12, blue: 0.14).opacity(0.97))
+        .background(Color.csBar)
     }
 
     private func loadStickers() {
@@ -253,10 +275,10 @@ struct Bubble: View {
                 } else {
                     Text(m.display)
                         .font(.system(size: 16))
-                        .foregroundColor(m.isMe ? .white : .white.opacity(0.95))
+                        .foregroundColor(m.isMe ? .white : Color.csHerText)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 9)
-                        .background(m.isMe ? Color.blue.opacity(0.92) : Color(red: 0.2, green: 0.2, blue: 0.24).opacity(0.88))
+                        .background(m.isMe ? Color.blue.opacity(0.92) : Color.csHerBubble)
                         .cornerRadius(16)
                         .textSelection(.enabled)
                 }
