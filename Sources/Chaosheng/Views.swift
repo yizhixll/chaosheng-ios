@@ -1,0 +1,390 @@
+import SwiftUI
+
+struct RootView: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        Group {
+            if store.loggedIn {
+                TabView {
+                    ChatView()
+                        .tabItem { Label("聊天", systemImage: "bubble.left.and.bubble.right.fill") }
+                    DiaryView()
+                        .tabItem { Label("日记", systemImage: "book.fill") }
+                    MeView()
+                        .tabItem { Label("我的", systemImage: "person.fill") }
+                }
+                .accentColor(.blue)
+                .onAppear { store.start() }
+            } else {
+                LoginView()
+            }
+        }
+    }
+}
+
+struct LoginView: View {
+    @EnvironmentObject var store: Store
+    @State private var pin = ""
+    @State private var server = API.shared.base
+    @State private var error = ""
+    @State private var busy = false
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Text("潮声").font(.largeTitle.bold())
+            Text("输入 PIN 进来").font(.subheadline).foregroundColor(.secondary)
+            SecureField("PIN", text: $pin)
+                .keyboardType(.numberPad)
+                .textFieldStyle(RoundedBorderTextFieldStyle())
+                .padding(.horizontal, 36)
+            TextField("服务器地址", text: $server)
+                .textFieldStyle(RoundedBorderTextFieldStyle())
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+                .padding(.horizontal, 36)
+            if !error.isEmpty {
+                Text(error).font(.footnote).foregroundColor(.red)
+            }
+            Button {
+                Task {
+                    busy = true
+                    error = ""
+                    API.shared.base = server
+                    do {
+                        try await store.login(pin: pin)
+                        store.start()
+                    } catch {
+                        self.error = error.localizedDescription
+                    }
+                    busy = false
+                }
+            } label: {
+                Text(busy ? "进…" : "进去")
+                    .frame(width: 160, height: 44)
+                    .background(Color.blue)
+                    .foregroundColor(.white)
+                    .cornerRadius(22)
+            }
+            .disabled(busy || pin.isEmpty)
+            Spacer()
+        }
+        .padding()
+    }
+}
+
+struct ChatView: View {
+    @EnvironmentObject var store: Store
+    @State private var draft = ""
+    @State private var showStickers = false
+    @State private var stickers: [Sticker] = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 10) {
+                        if store.messages.count > 20 {
+                            Button("看更早的消息") { Task { await store.loadOlder() } }
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .padding(.top, 6)
+                        }
+                        ForEach(store.messages) { m in
+                            Bubble(m: m).id(m.id)
+                        }
+                        Color.clear.frame(height: 1).id("bottom")
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                }
+                .onChange(of: store.messages.count) { _ in
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        proxy.scrollTo("bottom", anchor: .bottom)
+                    }
+                }
+            }
+            inputBar
+        }
+        .background(Color(red: 0.11, green: 0.11, blue: 0.12).ignoresSafeArea())
+        .sheet(isPresented: $showStickers) {
+            StickerSheet(stickers: stickers) { md5 in
+                showStickers = false
+                Task { await store.sendSticker(md5) }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(store.name).font(.system(size: 18, weight: .semibold))
+                HStack(spacing: 6) {
+                    Circle().fill(store.online ? Color.green : Color.red).frame(width: 7, height: 7)
+                    Text(store.online ? "在线" : "断线")
+                        .foregroundColor(store.online ? .green : .red)
+                    Text("\(store.latencyMs)ms").foregroundColor(store.latencyMs > 800 ? .orange : .secondary)
+                    Text("¥" + Self.money(store.costToday)).foregroundColor(.secondary)
+                    Text("余额¥" + Self.money(store.balance)).foregroundColor(.secondary)
+                    Text(Self.tok(store.tokensToday)).foregroundColor(.secondary)
+                }
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color(red: 0.11, green: 0.11, blue: 0.12))
+    }
+
+    private var inputBar: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                TextField("跟鲸鲸说点什么…", text: $draft, axis: .vertical)
+                    .lineLimit(1...4)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color(red: 0.18, green: 0.18, blue: 0.2))
+                    .cornerRadius(18)
+                Button {
+                    let t = draft
+                    draft = ""
+                    Task { await store.send(t) }
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 30))
+                        .foregroundColor(draft.trimmingCharacters(in: .whitespaces).isEmpty ? .gray : .blue)
+                }
+                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || store.sending)
+            }
+            .padding(.horizontal, 10)
+            HStack(spacing: 28) {
+                Button { loadStickers() } label: {
+                    Image(systemName: "face.smiling")
+                }
+                Button {} label: { Image(systemName: "photo") }
+                Button {} label: { Image(systemName: "camera") }
+                Button {} label: { Image(systemName: "mic") }
+                Button {} label: { Image(systemName: "plus") }
+            }
+            .font(.system(size: 22))
+            .foregroundColor(.secondary)
+            .padding(.bottom, 4)
+        }
+        .padding(.top, 6)
+        .background(Color(red: 0.13, green: 0.13, blue: 0.15))
+    }
+
+    private func loadStickers() {
+        Task {
+            if let j = try? await API.shared.stickers() { stickers = j.stickers ?? [] }
+            showStickers = true
+        }
+    }
+
+    static func money(_ v: Double?) -> String {
+        guard let v = v else { return "—" }
+        return String(format: "%.2f", v)
+    }
+    static func tok(_ v: Double) -> String {
+        if v >= 10000 { return String(format: "%.1fk tok", v / 10000) }
+        return String(format: "%.0f tok", v)
+    }
+}
+
+struct Bubble: View {
+    let m: Msg
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            if m.isMe { Spacer(minLength: 50) }
+            if !m.isMe {
+                Text("鲸").font(.system(size: 14, weight: .bold))
+                    .frame(width: 34, height: 34)
+                    .background(Color.blue.opacity(0.35))
+                    .clipShape(Circle())
+            }
+            Group {
+                if let md5 = m.stickerMd5, let u = API.shared.stickerURL(md5: md5) {
+                    AsyncImage(url: u) { img in
+                        img.resizable().scaledToFit()
+                    } placeholder: {
+                        Text("[表情]").foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: 130, maxHeight: 130)
+                } else {
+                    Text(m.display)
+                        .font(.system(size: 16))
+                        .foregroundColor(m.isMe ? .white : .white.opacity(0.92))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .background(m.isMe ? Color.blue : Color(red: 0.22, green: 0.22, blue: 0.24))
+                        .cornerRadius(16)
+                        .textSelection(.enabled)
+                }
+            }
+            if !m.isMe { Spacer(minLength: 50) }
+            if m.isMe {
+                Text("杨").font(.system(size: 14, weight: .bold))
+                    .frame(width: 34, height: 34)
+                    .background(Color.gray.opacity(0.4))
+                    .clipShape(Circle())
+            }
+        }
+    }
+}
+
+struct StickerSheet: View {
+    let stickers: [Sticker]
+    let onPick: (String) -> Void
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                    ForEach(stickers) { s in
+                        Button { onPick(s.md5) } label: {
+                            if let u = API.shared.stickerURL(md5: s.md5) {
+                                AsyncImage(url: u) { img in
+                                    img.resizable().scaledToFit()
+                                } placeholder: {
+                                    Color.clear
+                                }
+                                .frame(height: 70)
+                            }
+                        }
+                    }
+                }
+                .padding(8)
+            }
+            .navigationTitle("表情")
+            .navigationBarItems(trailing: Button("关") { dismiss() })
+        }
+    }
+}
+
+struct DiaryView: View {
+    @EnvironmentObject var store: Store
+    @State private var momentsTab = 0
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                Picker("", selection: $momentsTab) {
+                    Text("日记").tag(0)
+                    Text("空间").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(8)
+                if momentsTab == 0 {
+                    List(store.diaryDays) { d in
+                        NavigationLink(destination: DiaryDayView(date: d.date)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(d.date).font(.system(size: 15, weight: .semibold))
+                                    Spacer()
+                                    Text("\(d.count ?? 0) 条").font(.caption).foregroundColor(.secondary)
+                                }
+                                if let p = d.preview, !p.isEmpty {
+                                    Text(p).font(.caption).foregroundColor(.secondary).lineLimit(2)
+                                }
+                            }
+                        }
+                    }
+                    .listStyle(.plain)
+                } else {
+                    List(store.moments) { m in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(m.from == "her" ? "鲸鲸" : "杨")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.blue)
+                            if let t = m.text, !t.isEmpty {
+                                Text(t).font(.system(size: 15))
+                            }
+                            if let likes = m.likes, !likes.isEmpty {
+                                Text("赞 \(likes.count)").font(.caption).foregroundColor(.secondary)
+                            }
+                            if let cs = m.comments, !cs.isEmpty {
+                                ForEach(cs) { c in
+                                    Text("\((c.from ?? "me") == "her" ? "鲸鲸" : "杨")：\(c.text ?? "")")
+                                        .font(.caption).foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .navigationTitle("日记")
+            .onAppear {
+                Task { await store.loadDiary(); await store.loadMoments() }
+            }
+        }
+    }
+}
+
+struct DiaryDayView: View {
+    let date: String
+    @State private var entries: [DiaryEntry] = []
+
+    var body: some View {
+        List(entries) { e in
+            VStack(alignment: .leading, spacing: 6) {
+                if let t = e.time, !t.isEmpty {
+                    Text(t).font(.caption).foregroundColor(.secondary)
+                }
+                Text(e.text ?? "").font(.system(size: 15))
+            }
+            .padding(.vertical, 4)
+        }
+        .listStyle(.plain)
+        .navigationTitle(date)
+        .task {
+            if let j = try? await API.shared.diaryDay(date) { entries = j.entries ?? [] }
+        }
+    }
+}
+
+struct MeView: View {
+    @EnvironmentObject var store: Store
+    @State private var server = API.shared.base
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section {
+                    HStack {
+                        Text("杨").frame(width: 44, height: 44).background(Color.gray.opacity(0.4)).clipShape(Circle())
+                        VStack(alignment: .leading) {
+                            Text(store.meName.isEmpty ? "你的名字" : store.meName).font(.headline)
+                            Text("鲸鲸的" + (store.name.isEmpty ? "潮声" : store.name)).font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                }
+                Section("连接") {
+                    TextField("服务器地址", text: $server)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                    Button("保存地址") {
+                        API.shared.base = server
+                        Task { await store.ping() }
+                    }
+                }
+                Section("关于") {
+                    HStack { Text("版本"); Spacer(); Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0")").foregroundColor(.secondary) }
+                }
+                Section {
+                    Button("退出登录") { store.logout() }.foregroundColor(.red)
+                }
+            }
+            .navigationTitle("我的")
+            .onAppear { Task { await store.loadProfile() } }
+        }
+    }
+}
