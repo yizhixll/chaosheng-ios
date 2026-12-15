@@ -102,6 +102,7 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var showStickers = false
     @State private var stickers: [Sticker] = []
+    @State private var quoteMsg: Msg? = nil
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -118,7 +119,15 @@ struct ChatView: View {
                                 .padding(.top, 6)
                         }
                         ForEach(store.messages) { m in
-                            Bubble(m: m, meAvatar: store.meAvatar).id(m.id)
+                            Bubble(m: m, meAvatar: store.meAvatar)
+                                .id(m.id)
+                                .contextMenu {
+                                    Button {
+                                        quoteMsg = m
+                                    } label: {
+                                        Label("引用", systemImage: "quote.bubble")
+                                    }
+                                }
                         }
                         Color.clear.frame(height: 1).id("bottom")
                     }
@@ -202,6 +211,19 @@ struct ChatView: View {
 
     private var inputBar: some View {
         VStack(spacing: 6) {
+            if let q = quoteMsg {
+                HStack(spacing: 4) {
+                    Text("引用 \(q.isMe ? (store.meName.isEmpty ? "你" : store.meName) : store.name)：\(q.display.replacingOccurrences(of: "\n", with: " "))")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                    Spacer()
+                    Button { quoteMsg = nil } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
+                    }
+                }
+                .padding(.horizontal, 14)
+            }
             HStack(spacing: 8) {
                 TextField("跟鲸鲸说点什么…", text: $draft, axis: .vertical)
                     .focused($focused)
@@ -211,8 +233,14 @@ struct ChatView: View {
                     .background(Color.csField)
                     .cornerRadius(18)
                 Button {
-                    let t = draft
+                    let raw = draft
                     draft = ""
+                    var t = raw
+                    if let q = quoteMsg {
+                        let who = q.isMe ? (store.meName.isEmpty ? "你" : store.meName) : store.name
+                        t = "> " + who + "：" + q.display.replacingOccurrences(of: "\n", with: " ") + "\n" + raw
+                    }
+                    quoteMsg = nil
                     Task { await store.send(t) }
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
