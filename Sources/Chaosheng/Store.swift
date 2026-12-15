@@ -93,6 +93,8 @@ final class Store: ObservableObject {
         seen.insert(tmp.id)
         do {
             try await api.say(t)
+            messages.removeAll { $0.id == tmp.id }
+            seen.remove(tmp.id)
             let j = try await api.thread()
             merge(j.messages ?? [])
         } catch {
@@ -107,6 +109,8 @@ final class Store: ObservableObject {
         seen.insert(tmp.id)
         do {
             try await api.saySticker(md5)
+            messages.removeAll { $0.id == tmp.id }
+            seen.remove(tmp.id)
             let j = try await api.thread()
             merge(j.messages ?? [])
         } catch {
