@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 import UIKit
 
 extension Color {
@@ -111,6 +112,7 @@ struct ChatView: View {
     @State private var stickers: [Sticker] = []
     @State private var quoteMsg: Msg? = nil
     @State private var picked: [PhotosPickerItem] = []
+    @State private var showFilePicker = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -174,6 +176,14 @@ struct ChatView: View {
             StickerSheet(stickers: stickers) { md5 in
                 showStickers = false
                 Task { await store.sendSticker(md5) }
+            }
+        }
+        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.item]) { res in
+            guard case .success(let url) = res else { return }
+            let got = url.startAccessingSecurityScopedResource()
+            defer { if got { url.stopAccessingSecurityScopedResource() } }
+            if let d = try? Data(contentsOf: url), !d.isEmpty {
+                Task { await store.sendFile(name: url.lastPathComponent, data: d) }
             }
         }
         .onChange(of: picked) { items in
@@ -287,6 +297,7 @@ struct ChatView: View {
                 PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .images) {
                     Image(systemName: "photo")
                 }
+                Button { showFilePicker = true } label: { Image(systemName: "folder") }
             }
             .font(.system(size: 22))
             .foregroundColor(.secondary)
