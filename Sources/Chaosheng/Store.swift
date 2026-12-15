@@ -148,6 +148,17 @@ final class Store: ObservableObject {
         }
     }
 
+    func sendImages(_ dataURLs: [String]) async {
+        guard !dataURLs.isEmpty else { return }
+        sending = true
+        do {
+            try await api.sayImages(dataURLs)
+            let j = try await api.thread()
+            merge(j.messages ?? [])
+        } catch {}
+        sending = false
+    }
+
     func loadOlder() async {
         guard let first = messages.first else { return }
         do {
