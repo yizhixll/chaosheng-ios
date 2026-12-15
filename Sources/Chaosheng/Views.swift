@@ -128,6 +128,13 @@ struct ChatView: View {
                                         Label("引用", systemImage: "quote.bubble")
                                     }
                                 }
+                                .simultaneousGesture(
+                                    DragGesture(minimumDistance: 30).onEnded { v in
+                                        if v.translation.width < -50 && abs(v.translation.height) < abs(v.translation.width) {
+                                            quoteMsg = m
+                                        }
+                                    }
+                                )
                         }
                         Color.clear.frame(height: 1).id("bottom")
                     }
