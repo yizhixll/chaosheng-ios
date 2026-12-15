@@ -44,8 +44,6 @@ struct RootView: View {
                     store.appActive = (ph == .active)
                     if ph == .active {
                         store.clearUnread()
-                    } else if ph == .background {
-                        KeepAlive.shared.start()
                     }
                 }
             } else {
