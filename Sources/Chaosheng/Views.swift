@@ -110,6 +110,8 @@ struct ChatView: View {
     @State private var showStickers = false
     @State private var stickers: [Sticker] = []
     @State private var quoteMsg: Msg? = nil
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var showCamera = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -173,6 +175,30 @@ struct ChatView: View {
             StickerSheet(stickers: stickers) { md5 in
                 showStickers = false
                 Task { await store.sendSticker(md5) }
+            }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { img in
+                if let d = img.jpegData(compressionQuality: 1), let small = shrinkJPEG(d, maxSide: 1280, quality: 0.72) {
+                    let url = "data:image/jpeg;base64," + small.base64EncodedString()
+                    Task { await store.sendImages([url]) }
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .onChange(of: picked) { items in
+            guard !items.isEmpty else { return }
+            let cur = items
+            picked = []
+            Task {
+                var urls: [String] = []
+                for it in cur {
+                    if let d = try? await it.loadTransferable(type: Data.self),
+                       let small = shrinkJPEG(d, maxSide: 1280, quality: 0.72) {
+                        urls.append("data:image/jpeg;base64," + small.base64EncodedString())
+                    }
+                }
+                if !urls.isEmpty { await store.sendImages(urls) }
             }
         }
     }
@@ -268,10 +294,10 @@ struct ChatView: View {
                 Button { focused = false; loadStickers() } label: {
                     Image(systemName: "face.smiling")
                 }
-                Button {} label: { Image(systemName: "photo") }
-                Button {} label: { Image(systemName: "camera") }
-                Button {} label: { Image(systemName: "mic") }
-                Button {} label: { Image(systemName: "plus") }
+                PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .images) {
+                    Image(systemName: "photo")
+                }
+                Button { showCamera = true } label: { Image(systemName: "camera") }
             }
             .font(.system(size: 22))
             .foregroundColor(.secondary)
@@ -308,12 +334,16 @@ struct Bubble: View {
             if !m.isMe { herAvatar }
             Group {
                 if let md5 = m.stickerMd5, let u = API.shared.stickerURL(md5: md5) {
-                    AsyncImage(url: u) { img in
-                        img.resizable().scaledToFit()
-                    } placeholder: {
+                    RemoteImage(url: u) {
                         Text("[表情]").foregroundColor(.secondary)
                     }
                     .frame(maxWidth: 130, maxHeight: 130)
+                } else if let im = m.imageItem, let u = API.shared.mediaURL(id: im.id ?? "", ext: im.ext ?? "jpg") {
+                    RemoteImage(url: u) {
+                        Text("[图片]").foregroundColor(m.isMe ? .white : .secondary)
+                    }
+                    .frame(maxWidth: 190, maxHeight: 240)
+                    .cornerRadius(12)
                 } else {
                     Text(m.display)
                         .font(.system(size: 16))
@@ -370,14 +400,13 @@ struct StickerSheet: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                     ForEach(stickers) { s in
                         Button { onPick(s.md5) } label: {
-                            if let u = API.shared.stickerURL(md5: s.md5) {
-                                AsyncImage(url: u) { img in
-                                    img.resizable().scaledToFit()
-                                } placeholder: {
-                                    Color.clear
-                                }
-                                .frame(height: 70)
+                            RemoteImage(url: API.shared.stickerURL(md5: s.md5)) {
+                                Color.clear
                             }
+                            .frame(height: 70)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.csField.opacity(0.5))
+                            .cornerRadius(10)
                         }
                     }
                 }
