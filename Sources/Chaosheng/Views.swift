@@ -25,6 +25,7 @@ extension Color {
 
 struct RootView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -39,6 +40,14 @@ struct RootView: View {
                 }
                 .accentColor(.blue)
                 .onAppear { store.start() }
+                .onChange(of: scenePhase) { ph in
+                    store.appActive = (ph == .active)
+                    if ph == .active {
+                        store.clearUnread()
+                    } else if ph == .background {
+                        KeepAlive.shared.start()
+                    }
+                }
             } else {
                 LoginView()
             }
