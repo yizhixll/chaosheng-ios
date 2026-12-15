@@ -24,6 +24,10 @@
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>需要访问局域网来连接家里的潮声</string>
+	<key>NSCameraUsageDescription</key>
+	<string>用相机拍一张发给她</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>选一张照片发给她</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
