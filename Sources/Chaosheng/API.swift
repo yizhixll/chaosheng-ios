@@ -77,6 +77,10 @@ final class API {
         let _: [String: Bool] = try await post("/api/app/say", ["token": token, "bot": bot, "images": dataURLs], [String: Bool].self)
     }
 
+    func upload(name: String, data: Data) async throws {
+        let _: [String: Bool] = try await post("/api/app/upload", ["token": token, "bot": bot, "name": name, "data": data.base64EncodedString()], [String: Bool].self)
+    }
+
     func status() async throws -> StatusResp {
         try await get("/api/app/status?token=\(token)&bot=\(bot)", StatusResp.self)
     }
