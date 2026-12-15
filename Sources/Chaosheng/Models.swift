@@ -56,6 +56,10 @@ struct Msg: Identifiable, Decodable, Equatable {
     var imageId: String? {
         items?.first(where: { $0.kind == "image" })?.id
     }
+
+    var imageItem: Item? {
+        items?.first(where: { $0.kind == "image" })
+    }
 }
 
 struct ThreadResp: Decodable {
