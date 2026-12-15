@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UserNotifications
 
 @MainActor
 final class Store: ObservableObject {
@@ -27,6 +28,9 @@ final class Store: ObservableObject {
     private var statTimer: Timer?
     private var lastId: String = ""
     private var seen = Set<String>()
+    var unread: Int = 0
+    var appActive: Bool = true
+    private var notified = false
 
     func logout() {
         streamTask?.cancel()
@@ -48,8 +52,33 @@ final class Store: ObservableObject {
         loggedIn = true
     }
 
+    func setupNotifications() {
+        guard !notified else { return }
+        notified = true
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
+    }
+
+    func clearUnread() {
+        unread = 0
+        UNUserNotificationCenter.current().setBadgeCount(0) { _ in }
+    }
+
+    private func notifyHer(_ m: Msg) {
+        let text = m.stickerMd5 != nil ? "[表情]" : m.display
+        guard !text.isEmpty else { return }
+        unread += 1
+        let c = UNMutableNotificationContent()
+        c.title = name
+        c.body = String(text.prefix(60))
+        c.badge = NSNumber(value: unread)
+        // 不设 sound，静音
+        let req = UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil)
+        UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
+    }
+
     func start() {
         guard loggedIn else { return }
+        setupNotifications()
         Task { await loadAll() }
         startStats()
         startStream()
@@ -78,6 +107,7 @@ final class Store: ObservableObject {
             messages.append(m)
             added = true
             if m.id > lastId { lastId = m.id }
+            if !m.isMe && !appActive { notifyHer(m) }
         }
         if added && messages.count > 400 {
             messages = Array(messages.suffix(400))
