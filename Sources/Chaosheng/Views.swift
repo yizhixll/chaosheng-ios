@@ -111,7 +111,6 @@ struct ChatView: View {
     @State private var stickers: [Sticker] = []
     @State private var quoteMsg: Msg? = nil
     @State private var picked: [PhotosPickerItem] = []
-    @State private var showCamera = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -176,15 +175,6 @@ struct ChatView: View {
                 showStickers = false
                 Task { await store.sendSticker(md5) }
             }
-        }
-        .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { img in
-                if let d = img.jpegData(compressionQuality: 1), let small = shrinkJPEG(d, maxSide: 1280, quality: 0.72) {
-                    let url = "data:image/jpeg;base64," + small.base64EncodedString()
-                    Task { await store.sendImages([url]) }
-                }
-            }
-            .ignoresSafeArea()
         }
         .onChange(of: picked) { items in
             guard !items.isEmpty else { return }
@@ -297,7 +287,6 @@ struct ChatView: View {
                 PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .images) {
                     Image(systemName: "photo")
                 }
-                Button { showCamera = true } label: { Image(systemName: "camera") }
             }
             .font(.system(size: 22))
             .foregroundColor(.secondary)
