@@ -159,6 +159,24 @@ final class Store: ObservableObject {
         sending = false
     }
 
+    func sendFile(name: String, data: Data) async {
+        let tmp = Msg(text: "[文件] " + name, from: "me")
+        messages.append(tmp)
+        seen.insert(tmp.id)
+        sending = true
+        do {
+            try await api.upload(name: name, data: data)
+            messages.removeAll { $0.id == tmp.id }
+            seen.remove(tmp.id)
+            let j = try await api.thread()
+            merge(j.messages ?? [])
+        } catch {
+            messages.removeAll { $0.id == tmp.id }
+            seen.remove(tmp.id)
+        }
+        sending = false
+    }
+
     func loadOlder() async {
         guard let first = messages.first else { return }
         do {
