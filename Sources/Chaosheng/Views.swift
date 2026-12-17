@@ -339,21 +339,46 @@ struct Bubble: View {
         return h
     }
 
+    // 表情旁边还带的话：把 markdown 图片那截切掉，只留文字
+    private var caption: String? {
+        var t = m.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let r = t.range(of: "![") { t = String(t[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard !t.isEmpty, t != "[表情]", t != "[语音]", t != "[图片]" else { return nil }
+        return t
+    }
+
+    private var captionBubble: some View {
+        Text(caption ?? "")
+            .font(.system(size: 16))
+            .foregroundColor(Color.csHerText)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Color.csHerBubble)
+            .cornerRadius(16)
+            .textSelection(.enabled)
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             if m.isMe { Spacer(minLength: 50) }
             if !m.isMe { herAvatar }
             Group {
                 if let h = herStickerHash, let u = API.shared.herStickerURL(hash: h) {
-                    RemoteImage(url: u) {
-                        Text("[表情]").foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if caption != nil { captionBubble }
+                        RemoteImage(url: u) {
+                            Text("[表情]").foregroundColor(.secondary)
+                        }
+                        .frame(maxWidth: 130, maxHeight: 130)
                     }
-                    .frame(maxWidth: 130, maxHeight: 130)
                 } else if let md5 = m.stickerMd5, let u = API.shared.stickerURL(md5: md5) {
-                    RemoteImage(url: u) {
-                        Text("[表情]").foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if caption != nil { captionBubble }
+                        RemoteImage(url: u) {
+                            Text("[表情]").foregroundColor(.secondary)
+                        }
+                        .frame(maxWidth: 130, maxHeight: 130)
                     }
-                    .frame(maxWidth: 130, maxHeight: 130)
                 } else if let im = m.imageItem, let u = API.shared.mediaURL(id: im.id ?? "", ext: im.ext ?? "jpg") {
                     RemoteImage(url: u) {
                         Text("[图片]").foregroundColor(m.isMe ? .white : .secondary)
