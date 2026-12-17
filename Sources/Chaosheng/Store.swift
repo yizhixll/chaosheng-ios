@@ -112,6 +112,15 @@ final class Store: ObservableObject {
         if added && messages.count > 400 {
             messages = Array(messages.suffix(400))
         }
+        if let last = list.last { lastId = last.id }
+    }
+
+    func refreshThread() async {
+        do {
+            let j = try await api.thread()
+            if let n = j.name, !n.isEmpty { name = n }
+            merge(j.messages ?? [])
+        } catch { online = false }
     }
 
     func send(_ text: String) async {
@@ -226,7 +235,7 @@ final class Store: ObservableObject {
     }
 
     private func runStream() async {
-        guard let u = api.streamURL else { return }
+        guard let u = api.streamURL(since: lastId) else { return }
         var req = URLRequest(url: u)
         req.timeoutInterval = 3600
         req.cachePolicy = .reloadIgnoringLocalCacheData
