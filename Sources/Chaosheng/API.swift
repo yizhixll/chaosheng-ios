@@ -133,7 +133,17 @@ final class API {
         URL(string: "/api/app/sticker?md5=\(md5)&token=\(token)", relativeTo: baseURL)
     }
 
+    func herStickerURL(hash: String) -> URL? {
+        URL(string: "/api/app/her-sticker?hash=\(hash)&token=\(token)", relativeTo: baseURL)
+    }
+
     var streamURL: URL? {
-        URL(string: "/api/app/stream?token=\(token)&bot=\(bot)", relativeTo: baseURL)
+        streamURL(since: "")
+    }
+
+    func streamURL(since: String) -> URL? {
+        var path = "/api/app/stream?token=\(token)&bot=\(bot)"
+        if !since.isEmpty { path += "&since=\(since.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }
+        return URL(string: path, relativeTo: baseURL)
     }
 }
