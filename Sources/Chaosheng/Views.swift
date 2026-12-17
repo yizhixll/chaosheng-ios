@@ -45,6 +45,7 @@ struct RootView: View {
                     store.appActive = (ph == .active)
                     if ph == .active {
                         store.clearUnread()
+                        Task { await store.refreshThread() }
                     }
                 }
             } else {
@@ -328,12 +329,27 @@ struct Bubble: View {
     let m: Msg
     var meAvatar: Data? = nil
 
+    private var herStickerHash: String? {
+        let t = m.display
+        guard t.contains("x-nekowhale-stickers"),
+              let r = t.range(of: "/s/"),
+              let e = t.range(of: ".gif", range: r.upperBound..<t.endIndex) else { return nil }
+        let h = String(t[r.upperBound..<e.lowerBound])
+        guard !h.isEmpty, h.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+        return h
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             if m.isMe { Spacer(minLength: 50) }
             if !m.isMe { herAvatar }
             Group {
-                if let md5 = m.stickerMd5, let u = API.shared.stickerURL(md5: md5) {
+                if let h = herStickerHash, let u = API.shared.herStickerURL(hash: h) {
+                    RemoteImage(url: u) {
+                        Text("[表情]").foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: 130, maxHeight: 130)
+                } else if let md5 = m.stickerMd5, let u = API.shared.stickerURL(md5: md5) {
                     RemoteImage(url: u) {
                         Text("[表情]").foregroundColor(.secondary)
                     }
