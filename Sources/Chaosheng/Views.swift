@@ -379,6 +379,11 @@ struct Bubble: View {
                         }
                         .frame(maxWidth: 130, maxHeight: 130)
                     }
+                } else if let fi = m.fileItem, let u = API.shared.docURL(id: fi.id ?? "", ext: fi.ext ?? "bin", name: fi.name ?? "file") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if caption != nil { captionBubble }
+                        FileBubble(name: fi.name ?? "文件", size: fi.size ?? 0, url: u)
+                    }
                 } else if let im = m.imageItem, let u = API.shared.mediaURL(id: im.id ?? "", ext: im.ext ?? "jpg") {
                     RemoteImage(url: u) {
                         Text("[图片]").foregroundColor(m.isMe ? .white : .secondary)
@@ -614,4 +619,76 @@ struct MeView: View {
         UIGraphicsEndImageContext()
         return out?.jpegData(compressionQuality: quality)
     }
+}
+
+
+struct FileBubble: View {
+    let name: String
+    let size: Double
+    let url: URL
+    @State private var tmp: URL?
+    @State private var busy = false
+    @State private var showShare = false
+    @State private var errText: String?
+
+    private var sizeText: String {
+        let n = Double(size)
+        if n >= 1024 * 1024 { return String(format: "%.1f MB", n / 1024 / 1024) }
+        if n >= 1024 { return String(format: "%.1f KB", n / 1024) }
+        return "\(Int(n)) B"
+    }
+
+    var body: some View {
+        Button { download() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "doc.fill")
+                    .font(.system(size: 22))
+                    .foregroundColor(.blue)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(Color.csHerText)
+                        .lineLimit(1)
+                    Text(busy ? "下载中…" : (errText ?? sizeText))
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Color.csHerBubble)
+            .cornerRadius(14)
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $showShare) {
+            if let t = tmp { ShareSheet(items: [t]) }
+        }
+    }
+
+    private func download() {
+        if busy { return }
+        busy = true
+        errText = nil
+        URLSession.shared.downloadTask(with: url) { t, _, _ in
+            DispatchQueue.main.async {
+                busy = false
+                guard let t = t else { errText = "下载失败"; return }
+                let dest = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+                try? FileManager.default.removeItem(at: dest)
+                do {
+                    try FileManager.default.copyItem(at: t, to: dest)
+                    tmp = dest
+                    showShare = true
+                } catch { errText = "存不下这个文件" }
+            }
+        }.resume()
+    }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
