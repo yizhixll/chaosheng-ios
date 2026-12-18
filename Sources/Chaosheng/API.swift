@@ -137,6 +137,11 @@ final class API {
         URL(string: "/api/app/her-sticker?hash=\(hash)&token=\(token)", relativeTo: baseURL)
     }
 
+    func docURL(id: String, ext: String, name: String) -> URL? {
+        let n = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "file"
+        return URL(string: "/api/app/doc?id=\(id)&ext=\(ext)&name=\(n)&token=\(token)", relativeTo: baseURL)
+    }
+
     var streamURL: URL? {
         streamURL(since: "")
     }
