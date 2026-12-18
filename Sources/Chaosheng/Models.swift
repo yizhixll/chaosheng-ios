@@ -18,6 +18,8 @@ struct Msg: Identifiable, Decodable, Equatable {
         var seconds: Double?
         var said: String?
         var audio: String?
+        var name: String?
+        var size: Double?
     }
 
     enum CodingKeys: String, CodingKey { case id, from, kind, text, items, at, seconds }
@@ -43,6 +45,7 @@ struct Msg: Identifiable, Decodable, Equatable {
             let kinds = items.map { $0.kind ?? "image" }
             if kinds.contains("sticker") { return "[表情]" }
             if kinds.contains("voice") { return "[语音]" }
+            if kinds.contains("file") { return "[文件]" }
             return "[图片]"
         }
         if kind == "voice" { return "[语音]" }
@@ -59,6 +62,10 @@ struct Msg: Identifiable, Decodable, Equatable {
 
     var imageItem: Item? {
         items?.first(where: { $0.kind == "image" })
+    }
+
+    var fileItem: Item? {
+        items?.first(where: { $0.kind == "file" })
     }
 }
 
