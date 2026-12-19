@@ -138,6 +138,13 @@ struct ChatView: View {
                                     } label: {
                                         Label("引用", systemImage: "quote.bubble")
                                     }
+                                    if !m.text.isEmpty {
+                                        Button {
+                                            UIPasteboard.general.string = m.text
+                                        } label: {
+                                            Label("复制", systemImage: "doc.on.doc")
+                                        }
+                                    }
                                 }
                                 .simultaneousGesture(
                                     DragGesture(minimumDistance: 30).onEnded { v in
