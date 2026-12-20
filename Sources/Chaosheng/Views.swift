@@ -354,6 +354,14 @@ struct Bubble: View {
         return t
     }
 
+    private func timeText(_ at: Double) -> String {
+        let d = Date(timeIntervalSince1970: at > 1_000_000_000_000 ? at / 1000 : at)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = Calendar.current.isDateInToday(d) ? "HH:mm" : "M月d日 HH:mm"
+        return f.string(from: d)
+    }
+
     private var captionBubble: some View {
         Text(caption ?? "")
             .font(.system(size: 16))
@@ -369,7 +377,7 @@ struct Bubble: View {
         HStack(alignment: .top, spacing: 6) {
             if m.isMe { Spacer(minLength: 50) }
             if !m.isMe { herAvatar }
-            Group {
+            VStack(alignment: m.isMe ? .trailing : .leading, spacing: 2) {
                 if let h = herStickerHash, let u = API.shared.herStickerURL(hash: h) {
                     VStack(alignment: .leading, spacing: 4) {
                         if caption != nil { captionBubble }
@@ -406,6 +414,11 @@ struct Bubble: View {
                         .background(m.isMe ? Color.blue.opacity(0.92) : Color.csHerBubble)
                         .cornerRadius(16)
                         .textSelection(.enabled)
+                }
+                if m.at > 0 {
+                    Text(timeText(m.at))
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
                 }
             }
             if !m.isMe { Spacer(minLength: 50) }
