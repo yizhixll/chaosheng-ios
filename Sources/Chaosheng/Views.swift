@@ -125,13 +125,12 @@ struct ChatListView: View {
 
     private var lastAt: Double { store.messages.last?.at ?? 0 }
 
+    @State private var showChat = false
+
     var body: some View {
         NavigationView {
             List {
-                NavigationLink {
-                    ChatView()
-                        .toolbar(.hidden, for: .tabBar)
-                } label: {
+                Button { showChat = true } label: {
                     HStack(spacing: 12) {
                         Group {
                             if let u = API.shared.avatarURL {
@@ -166,9 +165,13 @@ struct ChatListView: View {
                     }
                     .padding(.vertical, 6)
                 }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .listStyle(.plain)
             .navigationTitle("聊天")
+            .fullScreenCover(isPresented: $showChat) { ChatView() }
         }
     }
 }
