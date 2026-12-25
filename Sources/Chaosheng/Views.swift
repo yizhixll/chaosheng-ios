@@ -109,15 +109,6 @@ struct LoginView: View {
 struct ChatListView: View {
     @EnvironmentObject var store: Store
 
-    private var quoteParts: (quote: String?, rest: String) {
-        let t = m.display
-        if t.hasPrefix("> "), let nl = t.firstIndex(of: "\n") {
-            let q = String(t[t.index(t.startIndex, offsetBy: 2)..<nl])
-            return (q, String(t[t.index(after: nl)...]))
-        }
-        return (nil, t)
-    }
-
     private func timeText(_ at: Double) -> String {
         let d = Date(timeIntervalSince1970: at > 1_000_000_000_000 ? at / 1000 : at)
         let f = DateFormatter()
@@ -450,6 +441,15 @@ struct Bubble: View {
         if let r = t.range(of: "![") { t = String(t[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines) }
         guard !t.isEmpty, t != "[表情]", t != "[语音]", t != "[图片]" else { return nil }
         return t
+    }
+
+    private var quoteParts: (quote: String?, rest: String) {
+        let t = m.display
+        if t.hasPrefix("> "), let nl = t.firstIndex(of: "\n") {
+            let q = String(t[t.index(t.startIndex, offsetBy: 2)..<nl])
+            return (q, String(t[t.index(after: nl)...]))
+        }
+        return (nil, t)
     }
 
     private func timeText(_ at: Double) -> String {
