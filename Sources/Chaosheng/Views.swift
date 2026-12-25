@@ -253,6 +253,14 @@ struct ChatView: View {
             inputBar
         }
         .background(chatBackground)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20, coordinateSpace: .global)
+                .onEnded { v in
+                    if v.startLocation.x < 40 && v.translation.width > 60 && abs(v.translation.height) < 90 {
+                        dismiss()
+                    }
+                }
+        )
         .sheet(isPresented: $showStickers) {
             StickerSheet(stickers: stickers) { md5 in
                 showStickers = false
