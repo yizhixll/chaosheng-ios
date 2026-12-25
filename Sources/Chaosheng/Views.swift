@@ -201,7 +201,7 @@ struct ChatView: View {
                                 .padding(.top, 6)
                         }
                         ForEach(store.messages) { m in
-                            Bubble(m: m, meAvatar: store.meAvatar)
+                            Bubble(m: m, meAvatar: store.meAvatar, meName: store.meName)
                                 .id(m.id)
                                 .contextMenu {
                                     Button {
@@ -427,6 +427,7 @@ struct ChatView: View {
 struct Bubble: View {
     let m: Msg
     var meAvatar: Data? = nil
+    var meName: String = ""
 
     private var herStickerHash: String? {
         let t = m.display
@@ -559,12 +560,17 @@ struct Bubble: View {
         .clipShape(Circle())
     }
 
+    private var meInitial: String {
+        let t = meName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? "我" : String(t.suffix(1))
+    }
+
     private var meIcon: some View {
         Group {
             if let d = meAvatar, let ui = UIImage(data: d) {
                 Image(uiImage: ui).resizable().scaledToFill()
             } else {
-                Color.gray.opacity(0.4).overlay(Text("杨").font(.system(size: 14, weight: .bold)))
+                Color.gray.opacity(0.4).overlay(Text(meInitial).font(.system(size: 14, weight: .bold)))
             }
         }
         .frame(width: 36, height: 36)
@@ -671,7 +677,7 @@ struct MeView: View {
                             if let d = store.meAvatar, let ui = UIImage(data: d) {
                                 Image(uiImage: ui).resizable().scaledToFill()
                             } else {
-                                Color.gray.opacity(0.4).overlay(Text("杨").font(.headline))
+                                Color.gray.opacity(0.4).overlay(Text(store.meName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "我" : String(store.meName.trimmingCharacters(in: .whitespacesAndNewlines).suffix(1))).font(.headline))
                             }
                         }
                         .frame(width: 56, height: 56)

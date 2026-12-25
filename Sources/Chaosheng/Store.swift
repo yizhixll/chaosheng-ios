@@ -17,9 +17,9 @@ final class Store: ObservableObject {
 
     @Published var diaryDays: [DiaryDay] = []
     @Published var moments: [Moment] = []
-    @Published var meName: String = ""
+    @Published var meName: String = UserDefaults.standard.string(forKey: "cs_me_name") ?? ""
     @Published var herRemark: String = ""
-    @Published var meAvatar: Data? = nil
+    @Published var meAvatar: Data? = UserDefaults.standard.data(forKey: "cs_me_avatar")
     @Published var chatBg: Data? = nil
 
     @Published var sending: Bool = false
@@ -93,6 +93,7 @@ final class Store: ObservableObject {
             if let last = msgs.last { lastId = last.id }
         } catch { online = false }
         await ping()
+        await loadProfile()
     }
 
     private func merge(_ list: [Msg], reset: Bool = false) {
@@ -278,9 +279,15 @@ final class Store: ObservableObject {
 
     func loadProfile() async {
         if let p = try? await api.profile() {
-            if let n = p.me?.name { meName = n }
+            if let n = p.me?.name {
+                meName = n
+                UserDefaults.standard.set(n, forKey: "cs_me_name")
+            }
             if let r = p.her?.remark, !r.isEmpty { name = r }
-            if let av = p.me?.avatar, let d = decodeDataURL(av) { meAvatar = d }
+            if let av = p.me?.avatar, let d = decodeDataURL(av) {
+                meAvatar = d
+                UserDefaults.standard.set(d, forKey: "cs_me_avatar")
+            }
             if let bg = p.chatBg, let d = decodeDataURL(bg) { chatBg = d }
         }
     }
@@ -301,6 +308,7 @@ final class Store: ObservableObject {
         let b64 = "data:image/jpeg;base64," + data.base64EncodedString()
         try? await api.saveProfile(["meAvatar": b64])
         meAvatar = data
+        UserDefaults.standard.set(data, forKey: "cs_me_avatar")
     }
 
     func saveChatBg(_ data: Data?) async {
