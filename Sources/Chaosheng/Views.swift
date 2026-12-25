@@ -32,7 +32,7 @@ struct RootView: View {
         Group {
             if store.loggedIn {
                 TabView {
-                    ChatView()
+                    ChatListView()
                         .tabItem { Label("聊天", systemImage: "bubble.left.and.bubble.right.fill") }
                     DiaryView()
                         .tabItem { Label("日记", systemImage: "book.fill") }
@@ -106,8 +106,76 @@ struct LoginView: View {
     }
 }
 
+struct ChatListView: View {
+    @EnvironmentObject var store: Store
+
+    private func timeText(_ at: Double) -> String {
+        let d = Date(timeIntervalSince1970: at > 1_000_000_000_000 ? at / 1000 : at)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = Calendar.current.isDateInToday(d) ? "HH:mm" : "M月d日"
+        return f.string(from: d)
+    }
+
+    private var lastText: String {
+        guard let m = store.messages.last else { return "点进来聊天" }
+        let t = m.display.replacingOccurrences(of: "\n", with: " ")
+        return (m.isMe ? "我：" : "") + t
+    }
+
+    private var lastAt: Double { store.messages.last?.at ?? 0 }
+
+    var body: some View {
+        NavigationView {
+            List {
+                NavigationLink {
+                    ChatView()
+                        .toolbar(.hidden, for: .tabBar)
+                } label: {
+                    HStack(spacing: 12) {
+                        Group {
+                            if let u = API.shared.avatarURL {
+                                AsyncImage(url: u) { img in
+                                    img.resizable().scaledToFill()
+                                } placeholder: {
+                                    Color.blue.opacity(0.35)
+                                }
+                            } else {
+                                Color.blue.opacity(0.35)
+                            }
+                        }
+                        .frame(width: 48, height: 48)
+                        .clipShape(Circle())
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(store.name)
+                                    .font(.system(size: 16, weight: .semibold))
+                                Spacer()
+                                if lastAt > 0 {
+                                    Text(timeText(lastAt))
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                            Text(lastText)
+                                .font(.system(size: 13))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("聊天")
+        }
+    }
+}
+
 struct ChatView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var showStickers = false
     @State private var stickers: [Sticker] = []
@@ -209,6 +277,8 @@ struct ChatView: View {
                 if !urls.isEmpty { await store.sendImages(urls) }
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
     }
 
     @ViewBuilder
@@ -235,6 +305,11 @@ struct ChatView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 8) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(.primary)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(store.name).font(.system(size: 18, weight: .semibold))
                 HStack(spacing: 6) {
