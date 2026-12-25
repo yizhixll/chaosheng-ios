@@ -109,6 +109,15 @@ struct LoginView: View {
 struct ChatListView: View {
     @EnvironmentObject var store: Store
 
+    private var quoteParts: (quote: String?, rest: String) {
+        let t = m.display
+        if t.hasPrefix("> "), let nl = t.firstIndex(of: "\n") {
+            let q = String(t[t.index(t.startIndex, offsetBy: 2)..<nl])
+            return (q, String(t[t.index(after: nl)...]))
+        }
+        return (nil, t)
+    }
+
     private func timeText(_ at: Double) -> String {
         let d = Date(timeIntervalSince1970: at > 1_000_000_000_000 ? at / 1000 : at)
         let f = DateFormatter()
@@ -215,8 +224,9 @@ struct ChatView: View {
                                     }
                                 }
                                 .simultaneousGesture(
-                                    DragGesture(minimumDistance: 30).onEnded { v in
-                                        if v.translation.width < -50 && abs(v.translation.height) < abs(v.translation.width) {
+                                    DragGesture(minimumDistance: 45).onEnded { v in
+                                        if v.translation.width < -90 && abs(v.translation.height) < abs(v.translation.width) * 0.55 {
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                             quoteMsg = m
                                         }
                                     }
@@ -494,14 +504,30 @@ struct Bubble: View {
                     .frame(maxWidth: 190, maxHeight: 240)
                     .cornerRadius(12)
                 } else {
-                    Text(m.display)
-                        .font(.system(size: 16))
-                        .foregroundColor(m.isMe ? .white : Color.csHerText)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-                        .background(m.isMe ? Color.blue.opacity(0.92) : Color.csHerBubble)
-                        .cornerRadius(16)
-                        .textSelection(.enabled)
+                    let qp = quoteParts
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let qq = qp.quote {
+                            HStack(alignment: .top, spacing: 6) {
+                                RoundedRectangle(cornerRadius: 1.5)
+                                    .fill((m.isMe ? Color.white : Color.accentColor).opacity(0.7))
+                                    .frame(width: 2.5, height: 16)
+                                Text(qq)
+                                    .font(.system(size: 12))
+                                    .foregroundColor(m.isMe ? Color.white.opacity(0.72) : Color.secondary)
+                                    .lineLimit(2)
+                            }
+                        }
+                        if !qp.rest.isEmpty {
+                            Text(qp.rest)
+                                .font(.system(size: 16))
+                                .foregroundColor(m.isMe ? .white : Color.csHerText)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(m.isMe ? Color.blue.opacity(0.92) : Color.csHerBubble)
+                    .cornerRadius(16)
+                    .textSelection(.enabled)
                 }
                 if m.at > 0 {
                     Text(timeText(m.at))
