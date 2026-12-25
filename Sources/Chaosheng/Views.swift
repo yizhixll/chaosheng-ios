@@ -229,7 +229,12 @@ struct ChatView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(TapGesture().onEnded { focused = false })
-                .onChange(of: store.messages.count) { _ in
+                .onAppear {
+                    DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { proxy.scrollTo("bottom", anchor: .bottom) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { proxy.scrollTo("bottom", anchor: .bottom) }
+                }
+                .onChange(of: store.messages.last?.id) { _ in
                     withAnimation(.easeOut(duration: 0.15)) {
                         proxy.scrollTo("bottom", anchor: .bottom)
                     }
