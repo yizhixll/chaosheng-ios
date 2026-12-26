@@ -15,12 +15,12 @@ jobs:
       - name: Sign
         run: |
           set -x
-          ls -l /usr/bin/shortcuts || true
           mkdir -p out
-          for f in shortcuts/*.plist; do
-            n=$(basename "$f" .plist)
-            /usr/bin/shortcuts sign --mode anyone --input "$f" --output "out/$n.shortcut" || \
-            /usr/bin/shortcuts sign -m anyone -i "$f" -o "out/$n.shortcut"
+          for f in shortcuts/*.shortcut; do
+            n=$(basename "$f" .shortcut)
+            plutil -lint "$f"
+            plutil -convert binary1 "$f"
+            /usr/bin/shortcuts sign --mode anyone --input "$f" --output "out/$n.shortcut"
             ls -l "out/$n.shortcut"
           done
 
