@@ -1,0 +1,30 @@
+name: sign-shortcuts
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'shortcuts/**'
+
+jobs:
+  sign:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign
+        run: |
+          set -x
+          ls -l /usr/bin/shortcuts || true
+          mkdir -p out
+          for f in shortcuts/*.plist; do
+            n=$(basename "$f" .plist)
+            /usr/bin/shortcuts sign --mode anyone --input "$f" --output "out/$n.shortcut" || \
+            /usr/bin/shortcuts sign -m anyone -i "$f" -o "out/$n.shortcut"
+            ls -l "out/$n.shortcut"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shortcuts
+          path: out/*.shortcut
