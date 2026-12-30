@@ -272,7 +272,7 @@ struct ChatView: View {
             }
         }
         .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { res in
-            guard case .success(let url) = res else { return }
+            guard case .success(let urls) = res, let url = urls.first else { return }
             let got = url.startAccessingSecurityScopedResource()
             defer { if got { url.stopAccessingSecurityScopedResource() } }
             if let d = try? Data(contentsOf: url), !d.isEmpty {
