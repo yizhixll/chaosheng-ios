@@ -184,7 +184,6 @@ struct ChatView: View {
     @State private var stickers: [Sticker] = []
     @State private var quoteMsg: Msg? = nil
     @State private var picked: [PhotosPickerItem] = []
-    @State private var showFilePicker = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -269,14 +268,6 @@ struct ChatView: View {
             StickerSheet(stickers: stickers) { md5 in
                 showStickers = false
                 Task { await store.sendSticker(md5) }
-            }
-        }
-        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { res in
-            guard case .success(let urls) = res, let url = urls.first else { return }
-            let got = url.startAccessingSecurityScopedResource()
-            defer { if got { url.stopAccessingSecurityScopedResource() } }
-            if let d = try? Data(contentsOf: url), !d.isEmpty {
-                Task { await store.sendFile(name: url.lastPathComponent, data: d) }
             }
         }
         .onChange(of: picked) { items in
@@ -397,7 +388,7 @@ struct ChatView: View {
                 PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .images) {
                     Image(systemName: "photo")
                 }
-                Button { showFilePicker = true } label: { Image(systemName: "folder") }
+                Button { openFilePicker() } label: { Image(systemName: "folder") }
             }
             .font(.system(size: 22))
             .foregroundColor(.secondary)
@@ -405,6 +396,19 @@ struct ChatView: View {
         }
         .padding(.top, 6)
         .background(Color.csBar)
+    }
+
+    private func openFilePicker() {
+        focused = false
+        DocumentPickerCoordinator.shared.onPick = { url in
+            if let d = try? Data(contentsOf: url), !d.isEmpty {
+                Task { await store.sendFile(name: url.lastPathComponent, data: d) }
+            }
+        }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = DocumentPickerCoordinator.shared
+        topViewController()?.present(picker, animated: true)
     }
 
     private func loadStickers() {
@@ -834,4 +838,23 @@ struct ShareSheet: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+final class DocumentPickerCoordinator: NSObject, UIDocumentPickerDelegate {
+    static let shared = DocumentPickerCoordinator()
+    var onPick: ((URL) -> Void)?
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let u = urls.first else { return }
+        let h = onPick
+        onPick = nil
+        h?(u)
+    }
+}
+
+func topViewController() -> UIViewController? {
+    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    guard let root = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController else { return nil }
+    var vc = root
+    while let p = vc.presentedViewController { vc = p }
+    return vc
 }
