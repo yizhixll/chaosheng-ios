@@ -271,7 +271,7 @@ struct ChatView: View {
                 Task { await store.sendSticker(md5) }
             }
         }
-        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.item]) { res in
+        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { res in
             guard case .success(let url) = res else { return }
             let got = url.startAccessingSecurityScopedResource()
             defer { if got { url.stopAccessingSecurityScopedResource() } }
