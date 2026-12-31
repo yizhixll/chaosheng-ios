@@ -535,7 +535,6 @@ struct Bubble: View {
                     .padding(.vertical, 9)
                     .background(m.isMe ? Color.blue.opacity(0.92) : Color.csHerBubble)
                     .cornerRadius(16)
-                    .textSelection(.enabled)
                 }
                 if m.at > 0 {
                     Text(timeText(m.at))
