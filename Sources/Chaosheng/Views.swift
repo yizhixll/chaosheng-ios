@@ -472,11 +472,11 @@ struct Bubble: View {
         Text(caption ?? "")
             .font(.system(size: 16))
             .foregroundColor(Color.csHerText)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .background(Color.csHerBubble)
             .cornerRadius(16)
-            .textSelection(.enabled)
     }
 
     var body: some View {
@@ -529,6 +529,7 @@ struct Bubble: View {
                             Text(qp.rest)
                                 .font(.system(size: 16))
                                 .foregroundColor(m.isMe ? .white : Color.csHerText)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .padding(.horizontal, 12)
